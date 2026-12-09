@@ -1,0 +1,163 @@
+"""Offline API tests: upstream providers are replaced with an httpx MockTransport."""
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import config
+from app.main import create_app
+
+MOVIE = {
+    "id": 550, "title": "Fight Club", "release_date": "1999-10-15", "vote_average": 8.4, "vote_count": 30000,
+    "overview": "An insomniac...", "poster_path": "/p.jpg", "backdrop_path": "/b.jpg", "genre_ids": [18],
+    "original_language": "en", "popularity": 50.0, "media_type": "movie",
+}
+DETAIL = {
+    **MOVIE, "genres": [{"id": 18, "name": "Drama"}], "imdb_id": "tt0137523", "runtime": 139, "status": "Released",
+    "production_countries": [{"iso_3166_1": "US", "name": "United States of America"}],
+    "spoken_languages": [{"english_name": "English"}],
+    "credits": {"cast": [{"id": 1, "name": "Brad Pitt", "character": "Tyler", "profile_path": "/x.jpg"}],
+                "crew": [{"id": 2, "name": "David Fincher", "job": "Director"}]},
+    "videos": {"results": [{"site": "YouTube", "key": "abc", "type": "Trailer", "official": True, "name": "Trailer"}]},
+    "release_dates": {"results": [{"iso_3166_1": "IN", "release_dates": [{"certification": "A"}]}]},
+    "similar": {"results": [MOVIE]}, "recommendations": {"results": []},
+    "watch/providers": {"results": {"IN": {"link": "https://www.themoviedb.org/movie/550/watch?locale=IN",
+        "flatrate": [{"provider_id": 8, "provider_name": "Netflix", "logo_path": "/n.jpg"}],
+        "rent": [{"provider_id": 2, "provider_name": "Apple TV", "logo_path": "/a.jpg"}]}}},
+}
+OMDB = {"Response": "True", "imdbRating": "8.8", "imdbVotes": "2,300,000", "Metascore": "67",
+        "Ratings": [{"Source": "Rotten Tomatoes", "Value": "81%"}, {"Source": "Metacritic", "Value": "67/100"}]}
+
+
+def handler(request: httpx.Request) -> httpx.Response:
+    url = request.url
+    path = url.path
+    if url.host == "api.themoviedb.org":
+        if path.endswith("/genre/movie/list") or path.endswith("/genre/tv/list"):
+            return httpx.Response(200, json={"genres": [{"id": 18, "name": "Drama"}]})
+        if path == "/3/movie/550":
+            return httpx.Response(200, json=DETAIL)
+        if path == "/3/movie/999":
+            return httpx.Response(404, json={})
+        if "/search/" in path:
+            return httpx.Response(200, json={"results": [MOVIE], "total_pages": 1, "total_results": 1})
+        if "/discover/" in path or "/trending/" in path or "/top_rated" in path or "/upcoming" in path:
+            return httpx.Response(200, json={"results": [MOVIE], "total_pages": 3, "total_results": 55})
+        if path.startswith("/3/watch/providers/"):
+            return httpx.Response(200, json={"results": [{"provider_id": 8, "provider_name": "Netflix", "logo_path": "/n.jpg", "display_priority": 1}]})
+    if url.host == "www.omdbapi.com":
+        return httpx.Response(200, json=OMDB)
+    if url.host == "api.watchmode.com":
+        if path == "/v1/search/":
+            return httpx.Response(200, json={"title_results": [{"id": 77}]})
+        if path == "/v1/title/77/sources/":
+            return httpx.Response(200, json=[
+                {"source_id": 203, "name": "Netflix", "type": "sub", "region": "IN", "web_url": "https://www.netflix.com/title/1", "format": "HD"},
+                {"source_id": 203, "name": "Netflix", "type": "sub", "region": "IN", "web_url": "https://www.netflix.com/title/1", "format": "4K"},
+                {"source_id": 999, "name": "Hotstar", "type": "sub", "region": "IN", "web_url": "javascript:alert(1)"},
+            ])
+        if path == "/v1/sources/":
+            return httpx.Response(200, json=[{"id": 203, "name": "Netflix", "logo_100px": "https://img/n.png"}])
+    return httpx.Response(500, json={"unexpected": str(url.host) + path})
+
+
+@pytest.fixture
+def client(monkeypatch):
+    for k in ("TMDB_API_KEY", "OMDB_API_KEY", "WATCHMODE_API_KEY"):
+        monkeypatch.setenv(k, "test-key")
+    config.get_settings.cache_clear()
+    with TestClient(create_app(httpx.MockTransport(handler))) as c:
+        yield c
+    config.get_settings.cache_clear()
+
+
+def test_health_reports_integrations(client):
+    body = client.get("/api/health").json()
+    assert body["integrations"] == {"tmdb": True, "omdb": True, "watchmode": True}
+    assert body["region"] == "IN"
+
+
+def test_home_sections(client):
+    body = client.get("/api/home").json()
+    assert body["region"] == "IN"
+    assert body["sections"]["trending_movies"]["items"][0]["title"] == "Fight Club"
+    assert body["sections"]["popular_on_ott"]["items"]
+
+
+def test_detail_has_trailer_cert_and_director(client):
+    d = client.get("/api/titles/movie/550").json()
+    assert d["trailer"]["embed_url"].startswith("https://www.youtube-nocookie.com/embed/")
+    assert d["certification"] == {"region": "IN", "value": "A"}
+    assert d["directors"][0]["name"] == "David Fincher"
+    assert d["imdb_url"] == "https://www.imdb.com/title/tt0137523/"
+
+
+def test_ratings_split_critics_and_audience(client):
+    r = client.get("/api/titles/movie/550/ratings").json()
+    assert r["imdb"]["display"] == "8.8/10" and r["imdb"]["kind"] == "audience"
+    assert r["rotten_tomatoes"]["display"] == "81%" and r["rotten_tomatoes"]["kind"] == "critics"
+    assert r["metacritic"]["display"] == "67/100"
+    assert r["tmdb"]["kind"] == "audience"
+
+
+def test_availability_merges_sources_and_blocks_unsafe_links(client):
+    a = client.get("/api/titles/movie/550/availability").json()
+    assert a["status"] == "available"
+    netflix = [e for e in a["entries"] if e["provider"] == "Netflix"]
+    assert len(netflix) == 1 and netflix[0]["url"] == "https://www.netflix.com/title/1"
+    assert netflix[0]["formats"] == ["HD", "4K"]
+    hotstar = [e for e in a["entries"] if "Hotstar" in e["provider"]][0]
+    assert hotstar["url"] is None  # javascript: URL rejected
+    assert any(e["type"] == "rent" for e in a["entries"])
+    assert a["fetched_at"]
+
+
+def test_not_found_is_uniform_error(client):
+    r = client.get("/api/titles/movie/999")
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "not_found"
+
+
+def test_browse_discover_imdb_filter(client):
+    ok = client.get("/api/browse", params={"type": "movie", "language": "en", "min_imdb": 7.5}).json()
+    assert ok["results"][0]["imdb_rating"] == 8.8
+    none = client.get("/api/browse", params={"type": "movie", "min_imdb": 9.5}).json()
+    assert none["results"] == []
+
+
+def test_browse_search_with_provider_filter(client):
+    r = client.get("/api/browse", params={"q": "fight", "provider": "8", "monetization": "flatrate"}).json()
+    assert [c["title"] for c in r["results"]] == ["Fight Club"]
+    r = client.get("/api/browse", params={"q": "fight", "provider": "119"}).json()
+    assert r["results"] == []
+
+
+def test_invalid_params_rejected(client):
+    r = client.get("/api/browse", params={"genre": "abc"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_request"
+
+
+def test_missing_tmdb_key_gives_clear_error(monkeypatch):
+    for k in ("TMDB_API_KEY", "TMDB_READ_TOKEN", "OMDB_API_KEY", "WATCHMODE_API_KEY"):
+        monkeypatch.setenv(k, "")
+    config.get_settings.cache_clear()
+    with TestClient(create_app(httpx.MockTransport(handler))) as c:
+        r = c.get("/api/home")
+        assert r.status_code == 503 and r.json()["error"]["code"] == "tmdb_not_configured"
+    config.get_settings.cache_clear()
+
+
+def test_imdb_filter_without_omdb_key_is_explicit(monkeypatch):
+    monkeypatch.setenv("TMDB_API_KEY", "k")
+    monkeypatch.setenv("OMDB_API_KEY", "")
+    config.get_settings.cache_clear()
+    with TestClient(create_app(httpx.MockTransport(handler))) as c:
+        r = c.get("/api/browse", params={"min_imdb": 7})
+        assert r.status_code == 400 and r.json()["error"]["code"] == "imdb_filter_unavailable"
+    config.get_settings.cache_clear()
+
+
+def test_keys_never_leak_into_errors(client):
+    assert "test-key" not in json.dumps(client.get("/api/titles/movie/999").json())

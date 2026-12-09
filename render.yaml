@@ -1,0 +1,15 @@
+# Render blueprint for the API (https://render.com > New > Blueprint)
+services:
+  - type: web
+    name: ott-finder-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - { key: TMDB_API_KEY, sync: false }
+      - { key: OMDB_API_KEY, sync: false }
+      - { key: WATCHMODE_API_KEY, sync: false }
+      - { key: DEFAULT_REGION, value: IN }
+      - { key: CORS_ORIGINS, sync: false }   # e.g. https://<username>.github.io

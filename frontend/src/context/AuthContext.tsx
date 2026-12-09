@@ -1,0 +1,74 @@
+import type { User } from '@supabase/supabase-js'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { supabase, supabaseConfigured } from '../lib/supabase'
+
+interface AuthValue {
+  user: User | null
+  loading: boolean
+  available: boolean
+  modalOpen: boolean
+  openModal: () => void
+  closeModal: () => void
+  signIn: (email: string, password: string) => Promise<string | null>
+  signUp: (email: string, password: string) => Promise<string | null>
+  signOut: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(supabaseConfigured)
+  const [modalOpen, setModalOpen] = useState(false)
+  const openModal = useCallback(() => setModalOpen(true), [])
+  const closeModal = useCallback(() => setModalOpen(false), [])
+
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) {
+        setUser(data.session?.user ?? null)
+        setLoading(false)
+      }
+    })
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
+    return () => {
+      active = false
+      data.subscription.unsubscribe()
+    }
+  }, [])
+
+  /** Each returns an error message, or null on success. */
+  const signIn = useCallback(async (email: string, password: string) => {
+    if (!supabase) return 'Accounts are not enabled on this deployment.'
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    return error ? error.message : null
+  }, [])
+
+  const signUp = useCallback(async (email: string, password: string) => {
+    if (!supabase) return 'Accounts are not enabled on this deployment.'
+    const { data, error } = await supabase.auth.signUp({ email, password })
+    if (error) return error.message
+    if (!data.session) return 'CONFIRM_EMAIL'
+    return null
+  }, [])
+
+  const signOut = useCallback(async () => {
+    await supabase?.auth.signOut()
+  }, [])
+
+  const value = useMemo(
+    () => ({
+      user, loading, available: supabaseConfigured, modalOpen, openModal, closeModal, signIn, signUp, signOut,
+    }),
+    [user, loading, modalOpen, openModal, closeModal, signIn, signUp, signOut],
+  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): AuthValue {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
+  return ctx
+}

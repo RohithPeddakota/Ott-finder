@@ -1,0 +1,336 @@
+"""Title details, ratings and OTT availability."""
+
+import asyncio
+from datetime import date, datetime, timezone
+from typing import Any
+
+from .catalog import CatalogService, img, parse_year
+from .clients import OMDbClient, TMDBClient, WatchmodeClient
+from .constants import LANGUAGE_NAMES, canonical_provider, provider_key
+from .errors import ApiError, NotConfigured
+from .schemas import (
+    Availability,
+    AvailabilityEntry,
+    Certification,
+    Genre,
+    Person,
+    RatingValue,
+    Ratings,
+    TitleDetail,
+    Video,
+)
+
+_PENDING_STATUSES = {"Planned", "In Production", "Post Production", "Rumored"}
+_TMDB_KIND = {"flatrate": "stream", "free": "free", "ads": "free", "rent": "rent", "buy": "buy"}
+_WATCHMODE_KIND = {"sub": "stream", "free": "free", "rent": "rent", "buy": "buy"}
+_KEY_ORDER = {"stream": 0, "free": 1, "rent": 2, "buy": 3}
+_CREW_JOBS = ("Director", "Writer", "Screenplay", "Story", "Producer", "Executive Producer", "Original Music Composer", "Director of Photography", "Editor")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _safe_url(url: str | None) -> str | None:
+    return url if url and url.startswith(("https://", "http://")) else None
+
+
+class TitleService:
+    def __init__(
+        self,
+        tmdb: TMDBClient,
+        omdb: OMDbClient,
+        watchmode: WatchmodeClient,
+        catalog: CatalogService,
+    ) -> None:
+        self.tmdb, self.omdb, self.watchmode, self.catalog = tmdb, omdb, watchmode, catalog
+
+    async def raw(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
+        extra = "credits,videos,external_ids,similar,recommendations,watch/providers," + (
+            "release_dates" if media_type == "movie" else "content_ratings"
+        )
+        return await self.tmdb.get(
+            f"/{media_type}/{tmdb_id}",
+            append_to_response=extra,
+            include_video_language="en,hi,te,ta,ml,kn,null",
+        )
+
+    # ---------- details ----------
+    async def detail(self, media_type: str, tmdb_id: int) -> TitleDetail:
+        raw, genre_map = await asyncio.gather(self.raw(media_type, tmdb_id), self.catalog.genre_map())
+        movie = media_type == "movie"
+        release = raw.get("release_date") if movie else raw.get("first_air_date")
+        votes = int(raw.get("vote_count") or 0)
+        credits = raw.get("credits") or {}
+        crew_raw = credits.get("crew", [])
+
+        def person(p: dict[str, Any], role: str | None) -> Person:
+            return Person(id=p["id"], name=p["name"], role=role, profile=img(p.get("profile_path"), "w185"))
+
+        seen: set[tuple[int, str]] = set()
+        crew: list[Person] = []
+        for job in _CREW_JOBS:
+            for c in crew_raw:
+                if c.get("job") == job and (c["id"], job) not in seen:
+                    seen.add((c["id"], job))
+                    crew.append(person(c, job))
+        directors = [person(c, "Director") for c in crew_raw if c.get("job") == "Director"]
+        creators = [person(c, "Creator") for c in raw.get("created_by", [])]
+
+        videos = self._videos(raw)
+        imdb_id = raw.get("imdb_id") or (raw.get("external_ids") or {}).get("imdb_id") or None
+        runtime = raw.get("runtime") if movie else next(iter(raw.get("episode_run_time") or []), None)
+        lang = raw.get("original_language")
+
+        def rel_cards(key: str) -> list[Any]:
+            return self.catalog.cards((raw.get(key) or {}).get("results", []), genre_map, media_type)[:16]
+
+        return TitleDetail(
+            id=raw["id"],
+            media_type=media_type,  # type: ignore[arg-type]
+            title=raw.get("title") or raw.get("name") or "Untitled",
+            original_title=raw.get("original_title") or raw.get("original_name"),
+            tagline=raw.get("tagline") or None,
+            year=parse_year(release),
+            release_date=release or None,
+            status=raw.get("status"),
+            overview=raw.get("overview") or "",
+            poster=img(raw.get("poster_path"), "w500"),
+            backdrop=img(raw.get("backdrop_path"), "w1280"),
+            genres=[Genre(**g) for g in raw.get("genres", [])],
+            original_language=lang,
+            language_name=LANGUAGE_NAMES.get(lang, lang.upper() if lang else None),
+            spoken_languages=[s.get("english_name") or s.get("name", "") for s in raw.get("spoken_languages", [])],
+            countries=[c["name"] for c in raw.get("production_countries", [])]
+            or list(raw.get("origin_country", [])),
+            runtime_minutes=runtime or None,
+            seasons=raw.get("number_of_seasons"),
+            episodes=raw.get("number_of_episodes"),
+            certification=self._certification(raw, movie),
+            directors=directors,
+            creators=creators,
+            cast=[person(c, c.get("character")) for c in credits.get("cast", [])[:14]],
+            crew=crew[:10],
+            trailer=videos[0] if videos else None,
+            videos=videos[:6],
+            imdb_id=imdb_id,
+            imdb_url=f"https://www.imdb.com/title/{imdb_id}/" if imdb_id else None,
+            tmdb_url=f"https://www.themoviedb.org/{media_type}/{tmdb_id}",
+            homepage=_safe_url(raw.get("homepage")),
+            tmdb_rating=round(float(raw["vote_average"]), 1) if votes and raw.get("vote_average") else None,
+            tmdb_votes=votes,
+            similar=rel_cards("similar"),
+            recommendations=rel_cards("recommendations"),
+        )
+
+    @staticmethod
+    def _videos(raw: dict[str, Any]) -> list[Video]:
+        rows = [v for v in (raw.get("videos") or {}).get("results", []) if v.get("site") == "YouTube" and v.get("key")]
+
+        def rank(v: dict[str, Any]) -> tuple[int, int]:
+            kind = {"Trailer": 0, "Teaser": 1}.get(v.get("type", ""), 2)
+            return (kind, 0 if v.get("official") else 1)
+
+        rows.sort(key=rank)
+        return [
+            Video(
+                key=v["key"],
+                name=v.get("name", ""),
+                type=v.get("type", ""),
+                official=bool(v.get("official")),
+                url=f"https://www.youtube.com/watch?v={v['key']}",
+                embed_url=f"https://www.youtube-nocookie.com/embed/{v['key']}",
+            )
+            for v in rows
+        ]
+
+    @staticmethod
+    def _certification(raw: dict[str, Any], movie: bool) -> Certification | None:
+        for region in ("IN", "US"):
+            if movie:
+                for entry in (raw.get("release_dates") or {}).get("results", []):
+                    if entry.get("iso_3166_1") == region:
+                        for rd in entry.get("release_dates", []):
+                            if rd.get("certification"):
+                                return Certification(region=region, value=rd["certification"])
+            else:
+                for entry in (raw.get("content_ratings") or {}).get("results", []):
+                    if entry.get("iso_3166_1") == region and entry.get("rating"):
+                        return Certification(region=region, value=entry["rating"])
+        return None
+
+    # ---------- ratings ----------
+    async def ratings(self, media_type: str, tmdb_id: int) -> Ratings:
+        raw = await self.raw(media_type, tmdb_id)
+        notes: list[str] = []
+        votes = int(raw.get("vote_count") or 0)
+        tmdb = None
+        if votes and raw.get("vote_average"):
+            avg = float(raw["vote_average"])
+            tmdb = RatingValue(
+                source="tmdb", label="TMDB", score=avg * 10, display=f"{avg:.1f}/10",
+                votes=votes, kind="audience", url=f"https://www.themoviedb.org/{media_type}/{tmdb_id}",
+            )
+        result = Ratings(tmdb=tmdb, fetched_at=_now())
+        imdb_id = raw.get("imdb_id") or (raw.get("external_ids") or {}).get("imdb_id")
+        if not imdb_id:
+            notes.append("TMDB has no IMDb id for this title, so IMDb, Rotten Tomatoes and Metacritic scores are unavailable.")
+        elif not self.omdb.configured:
+            notes.append("IMDb, Rotten Tomatoes and Metacritic scores need an OMDb API key, which is not configured.")
+        else:
+            try:
+                data = await self.omdb.by_imdb_id(imdb_id)
+            except ApiError as exc:
+                data = None
+                notes.append(f"{exc.message} IMDb, Rotten Tomatoes and Metacritic scores are temporarily unavailable.")
+            else:
+                if data is None:
+                    notes.append("OMDb has no record for this title.")
+            if data:
+                self._apply_omdb(result, data, imdb_id)
+        if not any([result.imdb, result.rotten_tomatoes, result.metacritic]) and not notes:
+            notes.append("No critic or IMDb scores are published for this title yet.")
+        result.notes = notes
+        return result
+
+    @staticmethod
+    def _apply_omdb(result: Ratings, data: dict[str, Any], imdb_id: str) -> None:
+        def num(value: Any) -> float | None:
+            try:
+                return float(str(value).replace(",", ""))
+            except ValueError:
+                return None
+
+        imdb = num(data.get("imdbRating"))
+        if imdb is not None:
+            votes = num(data.get("imdbVotes"))
+            result.imdb = RatingValue(
+                source="imdb", label="IMDb", score=imdb * 10, display=f"{imdb:.1f}/10",
+                votes=int(votes) if votes else None, kind="audience",
+                url=f"https://www.imdb.com/title/{imdb_id}/",
+            )
+        for row in data.get("Ratings", []):
+            src, value = row.get("Source"), str(row.get("Value", ""))
+            if src == "Rotten Tomatoes" and value.endswith("%") and num(value[:-1]) is not None:
+                result.rotten_tomatoes = RatingValue(
+                    source="rotten_tomatoes", label="Rotten Tomatoes", score=num(value[:-1]),
+                    display=value, kind="critics",
+                )
+            elif src == "Metacritic" and "/" in value and num(value.split("/")[0]) is not None:
+                result.metacritic = RatingValue(
+                    source="metacritic", label="Metacritic", score=num(value.split("/")[0]),
+                    display=value, kind="critics",
+                )
+        if result.metacritic is None and num(data.get("Metascore")) is not None:
+            score = num(data["Metascore"])
+            result.metacritic = RatingValue(
+                source="metacritic", label="Metacritic", score=score, display=f"{int(score or 0)}/100", kind="critics"
+            )
+
+    # ---------- availability ----------
+    async def availability(self, media_type: str, tmdb_id: int, region: str) -> Availability:
+        raw = await self.raw(media_type, tmdb_id)
+        warnings: list[str] = []
+        sources: list[str] = []
+        entries: dict[tuple[str, str], AvailabilityEntry] = {}
+        lookups_ok = False
+        justwatch_link: str | None = None
+
+        # 1) Watchmode: official deep links
+        if self.watchmode.configured:
+            try:
+                wm_entries = await self._watchmode_entries(media_type, tmdb_id, region)
+                lookups_ok = True
+                if wm_entries is None:
+                    warnings.append("Watchmode has no record of this title; showing TMDB/JustWatch data only.")
+                else:
+                    sources.append("Watchmode")
+                    for e in wm_entries:
+                        entries.setdefault((provider_key(e.provider), e.type), e)
+            except (ApiError, NotConfigured) as exc:
+                warnings.append(f"{exc.message} Direct links are unavailable right now.")
+        else:
+            warnings.append("Direct OTT links need a Watchmode API key (not configured); showing TMDB/JustWatch data.")
+
+        # 2) TMDB (JustWatch data)
+        region_data = ((raw.get("watch/providers") or {}).get("results") or {}).get(region)
+        if self.tmdb.configured:
+            lookups_ok = True
+            if region_data:
+                justwatch_link = _safe_url(region_data.get("link"))
+                sources.append("JustWatch (via TMDB)")
+                for kind, label in _TMDB_KIND.items():
+                    for pr in region_data.get(kind, []):
+                        name = canonical_provider(pr["provider_name"])
+                        key = (provider_key(name), label)
+                        entry = entries.get(key)
+                        if entry:
+                            if not entry.logo:
+                                entry.logo = img(pr.get("logo_path"), "w92")
+                            entry.provider_id = entry.provider_id or pr["provider_id"]
+                            continue
+                        entries[key] = AvailabilityEntry(
+                            provider=name,
+                            provider_id=pr["provider_id"],
+                            logo=img(pr.get("logo_path"), "w92"),
+                            type=label,  # type: ignore[arg-type]
+                            note="with ads" if kind == "ads" else None,
+                            source="justwatch",
+                        )
+
+        ordered = sorted(entries.values(), key=lambda e: (_KEY_ORDER[e.type], e.provider))
+        movie = media_type == "movie"
+        release = raw.get("release_date") if movie else raw.get("first_air_date")
+        upcoming = raw.get("status") in _PENDING_STATUSES or (
+            bool(release) and release > date.today().isoformat()
+        )
+        if ordered:
+            status = "available"
+        elif not lookups_ok:
+            status = "unknown"
+        elif upcoming:
+            status = "coming_soon"
+        else:
+            status = "not_available"
+        return Availability(
+            region=region,
+            status=status,
+            entries=ordered,
+            fetched_at=_now(),
+            sources=sources,
+            justwatch_link=justwatch_link,
+            warnings=warnings,
+        )
+
+    async def _watchmode_entries(self, media_type: str, tmdb_id: int, region: str) -> list[AvailabilityEntry] | None:
+        wm_id = await self.watchmode.find_title_id(media_type, tmdb_id)
+        if wm_id is None:
+            return None
+        rows, catalog = await asyncio.gather(
+            self.watchmode.title_sources(wm_id, region), self.watchmode.source_catalog(region)
+        )
+        merged: dict[tuple[str, str], AvailabilityEntry] = {}
+        for row in rows:
+            kind = _WATCHMODE_KIND.get(row.get("type", ""))
+            if not kind or (row.get("region") and row["region"].upper() != region):
+                continue
+            meta = catalog.get(int(row.get("source_id", 0)), {})
+            name = canonical_provider(row.get("name") or meta.get("name") or "Unknown")
+            key = (provider_key(name), kind)
+            fmt = row.get("format")
+            existing = merged.get(key)
+            if existing:
+                if fmt and fmt not in existing.formats:
+                    existing.formats.append(fmt)
+                if not existing.url:
+                    existing.url = _safe_url(row.get("web_url"))
+                continue
+            merged[key] = AvailabilityEntry(
+                provider=name,
+                logo=_safe_url(meta.get("logo_100px")),
+                type=kind,  # type: ignore[arg-type]
+                formats=[fmt] if fmt else [],
+                url=_safe_url(row.get("web_url")),
+                source="watchmode",
+            )
+        return list(merged.values())
