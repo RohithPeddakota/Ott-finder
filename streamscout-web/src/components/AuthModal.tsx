@@ -1,14 +1,18 @@
-import { Loader2, X } from 'lucide-react'
+import { ArrowLeft, Loader2, Smartphone, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 export function AuthModal() {
-const { modalOpen, closeModal, available, signIn, signUp, signInWithGoogle, signInWithX } = useAuth()
+const { modalOpen, closeModal, available, signIn, signUp, signInWithGoogle, signInWithX, sendPhoneCode, verifyPhoneCode } = useAuth()
 const { toast } = useToast()
 const [mode, setMode] = useState<'in' | 'up'>('in')
 const [email, setEmail] = useState('')
 const [password, setPassword] = useState('')
 const [busy, setBusy] = useState(false)
+const [phoneMode, setPhoneMode] = useState(false)
+const [mobile, setMobile] = useState('')
+const [code, setCode] = useState('')
+const [codeSent, setCodeSent] = useState(false)
 const [message, setMessage] = useState<{ text: string; tone: 'error' | 'info' } | null>(null)
 useEffect(() => {
 if (!modalOpen) return
@@ -19,6 +23,13 @@ return () => document.removeEventListener('keydown', onKey)
 useEffect(() => {
 if (modalOpen) setMessage(null)
 }, [modalOpen, mode])
+useEffect(() => {
+if (!modalOpen) {
+setPhoneMode(false)
+setCodeSent(false)
+setCode('')
+}
+}, [modalOpen])
 if (!modalOpen) return null
 async function submit(e: FormEvent) {
 e.preventDefault()
@@ -36,6 +47,37 @@ toast(mode === 'in' ? 'Welcome back!' : 'Account created')
 setPassword('')
 closeModal()
 }
+}
+function fullNumber(): string | null {
+const raw = mobile.replace(/[\s-]/g, '')
+const n = /^\d{10}$/.test(raw) ? `+91${raw}` : raw
+return /^\+\d{8,15}$/.test(n) ? n : null
+}
+async function sendCode(e: FormEvent) {
+e.preventDefault()
+const phone = fullNumber()
+if (!phone) return setMessage({ text: 'Enter a valid mobile number, for example 98765 43210.', tone: 'error' })
+setBusy(true)
+setMessage(null)
+const error = await sendPhoneCode(phone)
+setBusy(false)
+if (error) return setMessage({ text: error, tone: 'error' })
+setCodeSent(true)
+setMessage({ text: `We sent a 6-digit code to ${phone}.`, tone: 'info' })
+}
+async function checkCode(e: FormEvent) {
+e.preventDefault()
+const phone = fullNumber()
+if (!phone) return
+setBusy(true)
+setMessage(null)
+const error = await verifyPhoneCode(phone, code.trim())
+setBusy(false)
+if (error) return setMessage({ text: error, tone: 'error' })
+toast('Welcome!')
+setCode('')
+setCodeSent(false)
+closeModal()
 }
 async function social(provider: 'google' | 'x') {
 setBusy(true)
@@ -68,6 +110,41 @@ Accounts aren&apos;t enabled on this deployment (Supabase isn&apos;t configured)
 still saved on this device.
 </p>
 ) : (
+phoneMode ? (
+<form onSubmit={codeSent ? checkCode : sendCode} className="mt-4 space-y-3">
+<button type="button" onClick={() => { setPhoneMode(false); setCodeSent(false); setMessage(null) }} className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-fg">
+<ArrowLeft className="h-4 w-4" aria-hidden /> Back
+</button>
+<p className="text-sm text-muted">Sign in with a one-time code sent by SMS. No password needed.</p>
+<label className="block text-sm font-medium">
+Mobile number
+<div className="mt-1 flex items-center gap-2">
+<span className="input !w-auto shrink-0 text-muted">+91</span>
+<input className="input" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="98765 43210" required value={mobile} onChange={(e) => setMobile(e.target.value)} disabled={codeSent} autoFocus />
+</div>
+</label>
+{codeSent && (
+<label className="block text-sm font-medium">
+6-digit code
+<input className="input mt-1 tracking-[.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
+</label>
+)}
+{message && (
+<p role="alert" className={`text-sm ${message.tone === 'error' ? 'text-red-400' : 'text-accent'}`}>
+{message.text}
+</p>
+)}
+<button type="submit" disabled={busy || (codeSent && code.length < 6)} className="btn-primary w-full">
+{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+{codeSent ? 'Verify and sign in' : 'Send code'}
+</button>
+{codeSent && (
+<button type="button" onClick={() => { setCodeSent(false); setCode(''); setMessage(null) }} className="w-full text-center text-sm font-semibold text-accent hover:underline">
+Use a different number
+</button>
+)}
+</form>
+) : (
 <form onSubmit={submit} className="mt-4 space-y-3">
 <p className="text-sm text-muted">Sync your watchlist, favourites and recently viewed across devices, and rate titles.</p>
 <button type="button" onClick={() => void social('google')} disabled={busy} className="btn-ghost w-full">
@@ -84,6 +161,10 @@ Continue with Google
 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
 </svg>
 Continue with X
+</button>
+<button type="button" onClick={() => { setPhoneMode(true); setMessage(null) }} disabled={busy} className="btn-ghost w-full">
+<Smartphone className="h-4 w-4" aria-hidden />
+Continue with mobile
 </button>
 <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
 <span className="h-px flex-1 bg-line" /> or use email <span className="h-px flex-1 bg-line" />
@@ -120,6 +201,7 @@ onChange={(e) => setPassword(e.target.value)}
 </button>
 </p>
 </form>
+)
 )}
 </div>
 </div>

@@ -12,6 +12,8 @@ signIn: (email: string, password: string) => Promise<string | null>
 signUp: (email: string, password: string) => Promise<string | null>
 signInWithGoogle: () => Promise<string | null>
 signInWithX: () => Promise<string | null>
+sendPhoneCode: (phone: string) => Promise<string | null>
+verifyPhoneCode: (phone: string, code: string) => Promise<string | null>
 updatePassword: (password: string) => Promise<string | null>
 updateName: (name: string) => Promise<string | null>
 signOut: () => Promise<void>
@@ -67,6 +69,17 @@ options: { redirectTo: window.location.origin },
 })
 return error ? error.message : null
 }, [])
+const sendPhoneCode = useCallback(async (phone: string) => {
+if (!supabase) return 'Accounts are not enabled on this deployment.'
+const { error } = await supabase.auth.signInWithOtp({ phone })
+if (!error) return null
+return /provider|sms|twilio|unsupported/i.test(error.message) ? 'Mobile sign-in is not set up yet. Please use Google, X or email for now.' : error.message
+}, [])
+const verifyPhoneCode = useCallback(async (phone: string, code: string) => {
+if (!supabase) return 'Accounts are not enabled on this deployment.'
+const { error } = await supabase.auth.verifyOtp({ phone, token: code, type: 'sms' })
+return error ? error.message : null
+}, [])
 const updatePassword = useCallback(async (password: string) => {
 if (!supabase) return 'Accounts are not enabled on this deployment.'
 const { error } = await supabase.auth.updateUser({ password })
@@ -84,9 +97,9 @@ await supabase?.auth.signOut()
 }, [])
 const value = useMemo(
 () => ({
-user, loading, available: supabaseConfigured, modalOpen, openModal, closeModal, signIn, signUp, signInWithGoogle, signInWithX, updatePassword, updateName, signOut,
+user, loading, available: supabaseConfigured, modalOpen, openModal, closeModal, signIn, signUp, signInWithGoogle, signInWithX, sendPhoneCode, verifyPhoneCode, updatePassword, updateName, signOut,
 }),
-[user, loading, modalOpen, openModal, closeModal, signIn, signUp, signInWithGoogle, signInWithX, updatePassword, updateName, signOut],
+[user, loading, modalOpen, openModal, closeModal, signIn, signUp, signInWithGoogle, signInWithX, sendPhoneCode, verifyPhoneCode, updatePassword, updateName, signOut],
 )
 return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
