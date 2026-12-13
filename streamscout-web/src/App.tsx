@@ -1,0 +1,43 @@
+import { useEffect } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { AuthModal } from './components/AuthModal'
+import { Footer } from './components/Footer'
+import { Navbar } from './components/Navbar'
+import { useUpdateCheck } from './hooks/useUpdateCheck'
+import Browse from './pages/Browse'
+import Home from './pages/Home'
+import Library from './pages/Library'
+import NotFound from './pages/NotFound'
+import Profile from './pages/Profile'
+import TitleDetailPage from './pages/TitleDetail'
+function ScrollToTop() {
+const { pathname } = useLocation()
+useEffect(() => {
+window.scrollTo(0, 0)
+}, [pathname])
+return null
+}
+export default function App() {
+useUpdateCheck()
+const { pathname } = useLocation()
+return (
+<div className="flex min-h-screen flex-col pb-16 md:pb-0">
+<Navbar />
+<ScrollToTop />
+<main className="flex-1">
+<div key={pathname} className="animate-page">
+<Routes>
+<Route path="/" element={<Home />} />
+<Route path="/browse" element={<Browse />} />
+<Route path="/library" element={<Library />} />
+<Route path="/profile" element={<Profile />} />
+<Route path="/title/:type/:id" element={<TitleDetailPage />} />
+<Route path="*" element={<NotFound />} />
+</Routes>
+</div>
+</main>
+<Footer />
+<AuthModal />
+</div>
+)
+}
