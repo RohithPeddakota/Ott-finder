@@ -19,6 +19,35 @@ const GROUPS: Array<{ type: AvailabilityEntry['type']; title: string; hint: stri
 { type: 'rent', title: 'Rent', hint: 'Pay per title, temporary access' },
 { type: 'buy', title: 'Buy', hint: 'Pay once, keep it' },
 ]
+const ALIASES: Record<string, string> = {
+amazonprimevideo: 'primevideo', amazonvideo: 'primevideo', primevideo: 'primevideo',
+jiohotstar: 'hotstar', disneyplushotstar: 'hotstar', disneyhotstar: 'hotstar', hotstar: 'hotstar',
+sonylivpremium: 'sonyliv', sonyliv: 'sonyliv', zee5premium: 'zee5', zee5: 'zee5',
+appletvplus: 'appletv', appletv: 'appletv', youtubepremium: 'youtube', youtube: 'youtube',
+}
+function providerKey(name: string): string {
+const k = name.toLowerCase().replace(/[^a-z0-9]/g, '')
+return ALIASES[k] ?? k
+}
+/** The same platform can be listed by both sources (or twice by one). Show each platform once per group. */
+function dedupeEntries(entries: AvailabilityEntry[]): AvailabilityEntry[] {
+const out = new Map<string, AvailabilityEntry>()
+for (const e of entries) {
+const key = `${e.type}:${providerKey(e.provider)}`
+const prev = out.get(key)
+if (!prev) {
+out.set(key, { ...e, formats: [...e.formats] })
+continue
+}
+const keep = !prev.url && e.url ? { ...e, formats: [...e.formats] } : prev
+const other = keep === prev ? e : prev
+keep.formats = Array.from(new Set([...keep.formats, ...other.formats]))
+keep.logo = keep.logo ?? other.logo
+keep.note = keep.note ?? other.note
+out.set(key, keep)
+}
+return Array.from(out.values())
+}
 function ProviderTile({ entry }: { entry: AvailabilityEntry }) {
 const href = safeHref(entry.url)
 const inner = (
@@ -115,7 +144,7 @@ Our availability sources didn&apos;t respond. Please try again in a moment.
 </Banner>
 )}
 {GROUPS.map((g) => {
-const rows = data.entries.filter((e) => e.type === g.type)
+const rows = dedupeEntries(data.entries.filter((e) => e.type === g.type))
 if (!rows.length) return null
 return (
 <div key={g.type}>
@@ -125,7 +154,7 @@ return (
 </div>
 <div className="grid gap-2 sm:grid-cols-2">
 {rows.map((e) => (
-<ProviderTile key={`${e.provider}-${e.type}`} entry={e} />
+<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} />
 ))}
 </div>
 </div>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Flame, Loader2, Search, TrendingUp } from 'lucide-react'
+import { Flame, Loader2, Search, TrendingUp, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useRegion } from '../context/RegionContext'
@@ -21,6 +21,7 @@ const navigate = useNavigate()
 const { region } = useRegion()
 const id = useId()
 const rootRef = useRef<HTMLDivElement>(null)
+const inputRef = useRef<HTMLInputElement>(null)
 const [value, setValue] = useState('')
 const [open, setOpen] = useState(false)
 const [active, setActive] = useState(-1)
@@ -108,6 +109,7 @@ large ? 'h-14' : 'h-10',
 >
 <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
 <input
+ref={inputRef}
 role="combobox"
 aria-expanded={open}
 aria-controls={listId}
@@ -127,6 +129,20 @@ autoComplete="off"
 enterKeyHint="search"
 />
 {loading && <Loader2 className="h-4 w-4 animate-spin text-muted" aria-label="Searching" />}
+{value && (
+<button
+type="button"
+onClick={() => {
+setValue('')
+setActive(-1)
+inputRef.current?.focus()
+}}
+className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface2 text-muted transition hover:text-fg active:scale-90"
+aria-label="Clear search"
+>
+<X className="h-3.5 w-3.5" aria-hidden />
+</button>
+)}
 {large && (
 <button type="button" onClick={submit} className="btn-primary -mr-2 hidden sm:inline-flex">
 Search
