@@ -26,7 +26,7 @@ function providerKey(name: string): string {
 const k = name.toLowerCase().replace(/[^a-z0-9]/g, '')
 if (ALIASES[k]) return ALIASES[k]
 // Catch variants such as "Amazon Video", "Amazon Prime Video with Ads", "Apple iTunes", "Apple TV Store".
-if (k.startsWith('amazon') && k.includes('video')) return 'primevideo'
+if (k === 'amazon' || (k.startsWith('amazon') && k.includes('video'))) return 'primevideo'
 if (k.startsWith('apple') || k === 'itunes') return 'appletv'
 if (k.includes('hotstar')) return 'hotstar'
 if (k.startsWith('zee5')) return 'zee5'
