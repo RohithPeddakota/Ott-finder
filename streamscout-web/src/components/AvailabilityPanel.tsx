@@ -23,7 +23,10 @@ sonylivpremium: 'sonyliv', sonyliv: 'sonyliv', zee5premium: 'zee5', zee5: 'zee5'
 appletvplus: 'appletv', appletv: 'appletv', youtubepremium: 'youtube', youtube: 'youtube',
 }
 function providerKey(name: string): string {
-const k = name.toLowerCase().replace(/[^a-z0-9]/g, '')
+let k = name.toLowerCase().replace(/[^a-z0-9]/g, '')
+// "SonyLIV Amazon Channel", "Amazon MX Player" etc. are the same platform reached through Amazon.
+k = k.replace(/amazonchannel$/, '')
+if (k.startsWith('amazon') && k !== 'amazon' && !k.includes('video')) k = k.slice(6)
 if (ALIASES[k]) return ALIASES[k]
 // Catch variants such as "Amazon Video", "Amazon Prime Video with Ads", "Apple iTunes", "Apple TV Store".
 if (k === 'amazon' || (k.startsWith('amazon') && k.includes('video'))) return 'primevideo'
@@ -31,6 +34,8 @@ if (k.startsWith('apple') || k === 'itunes') return 'appletv'
 if (k.includes('hotstar')) return 'hotstar'
 if (k.startsWith('zee5')) return 'zee5'
 if (k.startsWith('sonyliv')) return 'sonyliv'
+if (k.startsWith('mxplayer')) return 'mxplayer'
+if (k.startsWith('etv')) return 'etvwin'
 if (k.startsWith('youtube')) return 'youtube'
 return k
 }
