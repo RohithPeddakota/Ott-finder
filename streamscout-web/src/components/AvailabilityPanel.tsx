@@ -48,10 +48,26 @@ out.set(key, keep)
 }
 return Array.from(out.values())
 }
+const SEARCH_URLS: Record<string, (q: string, region: string) => string> = {
+netflix: (q) => `https://www.netflix.com/search?q=${q}`,
+primevideo: (q) => `https://www.primevideo.com/search/?phrase=${q}`,
+hotstar: (q) => `https://www.hotstar.com/in/search?q=${q}`,
+youtube: (q) => `https://www.youtube.com/results?search_query=${q}`,
+appletv: (q, r) => `https://tv.apple.com/${r}/search?term=${q}`,
+googleplaymovies: (q) => `https://play.google.com/store/search?q=${q}&c=movies`,
+}
+/** Where a tile with no direct title link should go: the platform's own search page when we know it, else a JustWatch search. */
+function fallbackLink(provider: string, title: string, region: string): { href: string; platform: boolean } {
+const q = encodeURIComponent(title)
+const r = region.toLowerCase()
+const build = SEARCH_URLS[providerKey(provider)]
+return build ? { href: build(q, r), platform: true } : { href: `https://www.justwatch.com/${r}/search?q=${q}`, platform: false }
+}
 const FALLBACK_LABEL: Record<string, string> = { rent: 'Rent', buy: 'Buy' }
-function ProviderTile({ entry, fallback }: { entry: AvailabilityEntry; fallback: string | null }) {
+function ProviderTile({ entry, title, region }: { entry: AvailabilityEntry; title: string; region: string }) {
 const direct = safeHref(entry.url)
-const href = direct ?? fallback
+const fb = direct ? null : fallbackLink(entry.provider, title, region)
+const href = direct ?? fb?.href
 const inner = (
 <>
 {entry.logo ? (
@@ -64,7 +80,7 @@ const inner = (
 <span className="min-w-0 flex-1">
 <span className="block truncate text-sm font-semibold">{entry.provider}</span>
 <span className="block truncate text-xs text-muted">
-{[entry.note, ...entry.formats].filter(Boolean).join(' · ') || (direct ? 'Official page' : href ? 'Via JustWatch' : 'Availability listed')}
+{[entry.note, ...entry.formats].filter(Boolean).join(' · ') || (direct ? 'Official page' : fb?.platform ? `Search on ${entry.provider}` : href ? 'Search on JustWatch' : 'Availability listed')}
 </span>
 </span>
 {direct && (
@@ -86,7 +102,7 @@ href={href}
 target="_blank"
 rel="noopener noreferrer"
 className={cn(cls, 'hover:-translate-y-0.5 hover:border-accent/70')}
-aria-label={direct ? `Watch on ${entry.provider} (opens the official page in a new tab)` : `See where to ${entry.type === 'buy' ? 'buy' : entry.type === 'rent' ? 'rent' : 'watch'} on ${entry.provider} via JustWatch (opens in a new tab)`}
+aria-label={direct ? `Watch on ${entry.provider} (opens the official page in a new tab)` : `See where to ${entry.type === 'buy' ? 'buy' : entry.type === 'rent' ? 'rent' : 'watch'} on ${entry.provider} ${fb?.platform ? '(search page, opens in a new tab)' : 'via JustWatch (opens in a new tab)'}`}
 >
 {inner}
 </a>
@@ -162,7 +178,7 @@ return (
 </div>
 <div className="grid gap-2 sm:grid-cols-2">
 {rows.map((e) => (
-<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} fallback={`https://www.justwatch.com/${region.toLowerCase()}/search?q=${encodeURIComponent(title)}`} />
+<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} title={title} region={region} />
 ))}
 </div>
 </div>
@@ -184,7 +200,7 @@ See the full listing on TMDB (JustWatch data) <ExternalLink className="h-3.5 w-3
 </p>
 ))}
 {data.entries.some((e) => !e.url) && data.entries.length > 0 && (
-<p>Outlined buttons open a JustWatch search for this title, because no direct platform link was available for them.</p>
+<p>Outlined buttons open a search for this title on the platform (or JustWatch), because no direct title link was available for them.</p>
 )}
 </div>
 </>
