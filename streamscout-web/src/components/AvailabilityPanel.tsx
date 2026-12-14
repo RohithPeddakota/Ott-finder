@@ -97,8 +97,9 @@ aria-label={direct ? `Watch on ${entry.provider} (opens the official page in a n
 interface Props {
 type: MediaType
 id: number
+title: string
 }
-export function AvailabilityPanel({ type, id }: Props) {
+export function AvailabilityPanel({ type, id, title }: Props) {
 const { region, setRegion } = useRegion()
 const countries = useQuery({ queryKey: ['countries'], queryFn: api.countries, staleTime: 24 * 3600_000 })
 const q = useQuery({
@@ -161,7 +162,7 @@ return (
 </div>
 <div className="grid gap-2 sm:grid-cols-2">
 {rows.map((e) => (
-<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} fallback={safeHref(data.justwatch_link) ?? null} />
+<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} fallback={`https://www.justwatch.com/${region.toLowerCase()}/search?q=${encodeURIComponent(title)}`} />
 ))}
 </div>
 </div>
@@ -169,7 +170,7 @@ return (
 })}
 {safeHref(data.justwatch_link) && data.entries.length > 0 && (
 <a href={safeHref(data.justwatch_link)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
-See the full JustWatch listing <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+See the full listing on TMDB (JustWatch data) <ExternalLink className="h-3.5 w-3.5" aria-hidden />
 </a>
 )}
 <div className="space-y-1 border-t border-line pt-3 text-xs text-muted">
@@ -183,7 +184,7 @@ See the full JustWatch listing <ExternalLink className="h-3.5 w-3.5" aria-hidden
 </p>
 ))}
 {data.entries.some((e) => !e.url) && data.entries.length > 0 && (
-<p>Outlined buttons open this title&apos;s JustWatch page, because no direct platform link was available for them.</p>
+<p>Outlined buttons open a JustWatch search for this title, because no direct platform link was available for them.</p>
 )}
 </div>
 </>

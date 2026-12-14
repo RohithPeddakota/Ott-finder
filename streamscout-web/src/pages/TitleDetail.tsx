@@ -125,7 +125,7 @@ Trailer on YouTube <ExternalLink className="h-3.5 w-3.5" aria-hidden />
 </div>
 <div className="mx-auto max-w-7xl space-y-10 px-4 pb-4 sm:px-6">
 <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
-<AvailabilityPanel type={d.media_type} id={d.id} />
+<AvailabilityPanel type={d.media_type} id={d.id} title={d.title} />
 <RatingsPanel type={d.media_type} id={d.id} />
 </div>
 <section aria-labelledby="cast-h">
