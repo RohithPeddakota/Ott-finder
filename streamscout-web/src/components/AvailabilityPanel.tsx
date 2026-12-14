@@ -48,8 +48,10 @@ out.set(key, keep)
 }
 return Array.from(out.values())
 }
-function ProviderTile({ entry }: { entry: AvailabilityEntry }) {
-const href = safeHref(entry.url)
+const FALLBACK_LABEL: Record<string, string> = { rent: 'Rent', buy: 'Buy' }
+function ProviderTile({ entry, fallback }: { entry: AvailabilityEntry; fallback: string | null }) {
+const direct = safeHref(entry.url)
+const href = direct ?? fallback
 const inner = (
 <>
 {entry.logo ? (
@@ -62,12 +64,17 @@ const inner = (
 <span className="min-w-0 flex-1">
 <span className="block truncate text-sm font-semibold">{entry.provider}</span>
 <span className="block truncate text-xs text-muted">
-{[entry.note, ...entry.formats].filter(Boolean).join(' · ') || (href ? 'Official page' : 'Availability listed')}
+{[entry.note, ...entry.formats].filter(Boolean).join(' · ') || (direct ? 'Official page' : href ? 'Via JustWatch' : 'Availability listed')}
 </span>
 </span>
-{href && (
+{direct && (
 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-fg">
 <Play className="h-3 w-3 fill-current" aria-hidden /> Watch
+</span>
+)}
+{!direct && href && (
+<span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent px-3 py-1.5 text-xs font-bold text-accent">
+<ExternalLink className="h-3 w-3" aria-hidden /> {FALLBACK_LABEL[entry.type] ?? 'Open'}
 </span>
 )}
 </>
@@ -79,7 +86,7 @@ href={href}
 target="_blank"
 rel="noopener noreferrer"
 className={cn(cls, 'hover:-translate-y-0.5 hover:border-accent/70')}
-aria-label={`Watch on ${entry.provider} (opens the official page in a new tab)`}
+aria-label={direct ? `Watch on ${entry.provider} (opens the official page in a new tab)` : `See where to ${entry.type === 'buy' ? 'buy' : entry.type === 'rent' ? 'rent' : 'watch'} on ${entry.provider} via JustWatch (opens in a new tab)`}
 >
 {inner}
 </a>
@@ -154,7 +161,7 @@ return (
 </div>
 <div className="grid gap-2 sm:grid-cols-2">
 {rows.map((e) => (
-<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} />
+<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} fallback={safeHref(data.justwatch_link) ?? null} />
 ))}
 </div>
 </div>
@@ -176,7 +183,7 @@ See the full JustWatch listing <ExternalLink className="h-3.5 w-3.5" aria-hidden
 </p>
 ))}
 {data.entries.some((e) => !e.url) && data.entries.length > 0 && (
-<p>Tiles without a Watch button come from JustWatch data; open the platform and search for the title.</p>
+<p>Outlined buttons open this title&apos;s JustWatch page, because no direct platform link was available for them.</p>
 )}
 </div>
 </>
