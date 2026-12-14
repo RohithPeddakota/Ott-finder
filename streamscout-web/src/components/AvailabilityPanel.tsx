@@ -13,12 +13,9 @@ const FALLBACK_REGIONS = [
 { code: 'CA', name: 'Canada' },
 { code: 'AU', name: 'Australia' },
 ]
-const GROUPS: Array<{ type: AvailabilityEntry['type']; title: string; hint: string }> = [
-{ type: 'stream', title: 'Streaming', hint: 'Included with a subscription' },
-{ type: 'free', title: 'Free', hint: 'No subscription needed (may include ads)' },
-{ type: 'rent', title: 'Rent', hint: 'Pay per title, temporary access' },
-{ type: 'buy', title: 'Buy', hint: 'Pay once, keep it' },
-]
+const TYPE_LABEL: Record<AvailabilityEntry['type'], string> = { stream: 'Stream', free: 'Free', rent: 'Rent', buy: 'Buy' }
+const TYPE_ORDER: Record<AvailabilityEntry['type'], number> = { stream: 0, free: 1, rent: 2, buy: 3 }
+
 const ALIASES: Record<string, string> = {
 amazonprimevideo: 'primevideo', amazonvideo: 'primevideo', primevideo: 'primevideo',
 jiohotstar: 'hotstar', disneyplushotstar: 'hotstar', disneyhotstar: 'hotstar', hotstar: 'hotstar',
@@ -63,53 +60,78 @@ const r = region.toLowerCase()
 const build = SEARCH_URLS[providerKey(provider)]
 return build ? { href: build(q, r), platform: true } : { href: `https://www.justwatch.com/${r}/search?q=${q}`, platform: false }
 }
-const FALLBACK_LABEL: Record<string, string> = { rent: 'Rent', buy: 'Buy' }
-function ProviderTile({ entry, title, region }: { entry: AvailabilityEntry; title: string; region: string }) {
+interface Platform {
+key: string
+provider: string
+logo: string | null
+options: AvailabilityEntry[]
+}
+
+/** One card per platform, with a button for each way to get the title there (stream, rent, buy...). */
+function mergePlatforms(entries: AvailabilityEntry[]): Platform[] {
+const map = new Map<string, Platform>()
+for (const e of dedupeEntries(entries)) {
+const key = providerKey(e.provider)
+const p = map.get(key) ?? { key, provider: e.provider, logo: null, options: [] }
+p.logo = p.logo ?? e.logo ?? null
+p.options.push(e)
+map.set(key, p)
+}
+const list = Array.from(map.values())
+for (const p of list) p.options.sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type])
+return list.sort((a, b) => TYPE_ORDER[a.options[0].type] - TYPE_ORDER[b.options[0].type] || a.provider.localeCompare(b.provider))
+}
+
+function OptionButton({ entry, title, region }: { entry: AvailabilityEntry; title: string; region: string }) {
 const direct = safeHref(entry.url)
 const fb = direct ? null : fallbackLink(entry.provider, title, region)
 const href = direct ?? fb?.href
-const inner = (
+const label = [TYPE_LABEL[entry.type], entry.type === 'rent' || entry.type === 'buy' ? entry.note : null, ...entry.formats].filter(Boolean).join(' · ')
+const cls = direct
+? 'bg-accent text-accent-fg'
+: 'border border-accent text-accent'
+const body = (
 <>
-{entry.logo ? (
-<img src={entry.logo} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+{direct ? <Play className="h-3 w-3 fill-current" aria-hidden /> : <ExternalLink className="h-3 w-3" aria-hidden />} {label}
+</>
+)
+const base = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold'
+if (!href) return <span className={cn(base, 'bg-surface2 text-muted')}>{label}</span>
+return (
+<a
+href={href}
+target="_blank"
+rel="noopener noreferrer"
+className={cn(base, cls, 'transition hover:opacity-90')}
+aria-label={direct ? `${TYPE_LABEL[entry.type]} on ${entry.provider} (opens the official page in a new tab)` : `${TYPE_LABEL[entry.type]} on ${entry.provider}: search page, opens in a new tab`}
+>
+{body}
+</a>
+)
+}
+
+function PlatformCard({ platform, title, region }: { platform: Platform; title: string; region: string }) {
+return (
+<div className="rounded-2xl border border-line bg-surface2/50 p-2.5">
+<div className="flex items-center gap-3">
+{platform.logo ? (
+<img src={platform.logo} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
 ) : (
 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface2 text-muted">
 <Tv2 className="h-5 w-5" aria-hidden />
 </span>
 )}
-<span className="min-w-0 flex-1">
-<span className="block truncate text-sm font-semibold">{entry.provider}</span>
-<span className="block truncate text-xs text-muted">
-{[entry.note, ...entry.formats].filter(Boolean).join(' · ') || (direct ? 'Official page' : fb?.platform ? `Search on ${entry.provider}` : href ? 'Search on JustWatch' : 'Availability listed')}
-</span>
-</span>
-{direct && (
-<span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-fg">
-<Play className="h-3 w-3 fill-current" aria-hidden /> Watch
-</span>
-)}
-{!direct && href && (
-<span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent px-3 py-1.5 text-xs font-bold text-accent">
-<ExternalLink className="h-3 w-3" aria-hidden /> {FALLBACK_LABEL[entry.type] ?? 'Open'}
-</span>
-)}
-</>
-)
-const cls = 'flex items-center gap-3 rounded-2xl border border-line bg-surface2/50 p-2.5 transition'
-return href ? (
-<a
-href={href}
-target="_blank"
-rel="noopener noreferrer"
-className={cn(cls, 'hover:-translate-y-0.5 hover:border-accent/70')}
-aria-label={direct ? `Watch on ${entry.provider} (opens the official page in a new tab)` : `See where to ${entry.type === 'buy' ? 'buy' : entry.type === 'rent' ? 'rent' : 'watch'} on ${entry.provider} ${fb?.platform ? '(search page, opens in a new tab)' : 'via JustWatch (opens in a new tab)'}`}
->
-{inner}
-</a>
-) : (
-<div className={cls}>{inner}</div>
+<span className="min-w-0 flex-1 truncate text-sm font-semibold">{platform.provider}</span>
+</div>
+<div className="mt-2.5 flex flex-wrap gap-2">
+{platform.options.map((o) => (
+<OptionButton key={o.type} entry={o} title={title} region={region} />
+))}
+</div>
+</div>
 )
 }
+
 interface Props {
 type: MediaType
 id: number
@@ -167,23 +189,13 @@ None of our data sources list this title to stream, rent or buy in {regionName}.
 Our availability sources didn&apos;t respond. Please try again in a moment.
 </Banner>
 )}
-{GROUPS.map((g) => {
-const rows = dedupeEntries(data.entries.filter((e) => e.type === g.type))
-if (!rows.length) return null
-return (
-<div key={g.type}>
-<div className="mb-2 flex items-baseline gap-2">
-<h3 className="text-sm font-bold">{g.title}</h3>
-<span className="text-xs text-muted">{g.hint}</span>
-</div>
+{data.entries.length > 0 && (
 <div className="grid gap-2 sm:grid-cols-2">
-{rows.map((e) => (
-<ProviderTile key={`${providerKey(e.provider)}-${e.type}`} entry={e} title={title} region={region} />
+{mergePlatforms(data.entries).map((p) => (
+<PlatformCard key={p.key} platform={p} title={title} region={region} />
 ))}
 </div>
-</div>
-)
-})}
+)}
 {safeHref(data.justwatch_link) && data.entries.length > 0 && (
 <a href={safeHref(data.justwatch_link)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
 See the full listing on TMDB (JustWatch data) <ExternalLink className="h-3.5 w-3.5" aria-hidden />

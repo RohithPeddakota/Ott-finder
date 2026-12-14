@@ -132,7 +132,7 @@ type: 'stream' | 'free' | 'rent' | 'buy'
 note: string | null
 formats: string[]
 url: string | null
-source: 'watchmode' | 'justwatch'
+source: 'motn' | 'watchmode' | 'justwatch'
 }
 export interface Availability {
 region: string
