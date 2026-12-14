@@ -24,8 +24,17 @@ appletvplus: 'appletv', appletv: 'appletv', youtubepremium: 'youtube', youtube: 
 }
 function providerKey(name: string): string {
 const k = name.toLowerCase().replace(/[^a-z0-9]/g, '')
-return ALIASES[k] ?? k
+if (ALIASES[k]) return ALIASES[k]
+// Catch variants such as "Amazon Video", "Amazon Prime Video with Ads", "Apple iTunes", "Apple TV Store".
+if (k.startsWith('amazon') && k.includes('video')) return 'primevideo'
+if (k.startsWith('apple') || k === 'itunes') return 'appletv'
+if (k.includes('hotstar')) return 'hotstar'
+if (k.startsWith('zee5')) return 'zee5'
+if (k.startsWith('sonyliv')) return 'sonyliv'
+if (k.startsWith('youtube')) return 'youtube'
+return k
 }
+
 /** The same platform can be listed by both sources (or twice by one). Show each platform once per group. */
 function dedupeEntries(entries: AvailabilityEntry[]): AvailabilityEntry[] {
 const out = new Map<string, AvailabilityEntry>()
@@ -117,8 +126,8 @@ return (
 {platform.logo ? (
 <img src={platform.logo} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
 ) : (
-<span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-surface2 text-muted">
-<Tv2 className="h-5 w-5" aria-hidden />
+<span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent/15 text-lg font-extrabold text-accent" aria-hidden>
+{platform.provider.trim().charAt(0).toUpperCase() || <Tv2 className="h-5 w-5" />}
 </span>
 )}
 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{platform.provider}</span>

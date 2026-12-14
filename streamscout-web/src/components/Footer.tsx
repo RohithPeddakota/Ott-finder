@@ -3,7 +3,7 @@ return (
 <footer className="mt-16 border-t border-line bg-surface/40">
 <div className="mx-auto max-w-7xl space-y-3 px-4 py-8 text-xs leading-relaxed text-muted sm:px-6">
 <p>
-<b className="text-fg">StreamScout</b> <span className="opacity-60">v1.9.5</span> helps you find where to watch movies and series in your region. Availability
+<b className="text-fg">StreamScout</b> <span className="opacity-60">v1.9.6</span> helps you find where to watch movies and series in your region. Availability
 changes often, so confirm on the platform before subscribing.
 </p>
 <p>
