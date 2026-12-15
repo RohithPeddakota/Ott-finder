@@ -47,3 +47,14 @@ Note the Hosting URL (https://YOUR_PROJECT_ID.web.app).
   `gcloud run services update ott-finder-api --region asia-south1 --update-env-vars "^@^CORS_ORIGINS=https://YOUR_PROJECT_ID.web.app,https://YOUR_PROJECT_ID.firebaseapp.com"`
 - Supabase dashboard > Authentication > URL Configuration: add the Hosting URL as Site URL / redirect URL.
 - Custom domain: Firebase console > Hosting > Add custom domain, then add that domain to CORS and Supabase too.
+
+## Option B: everything on Google Cloud (site on Cloud Run too, no Firebase)
+Do step 0 and step 1 above first. Then, from `streamscout-web/`:
+```
+gcloud artifacts repositories create streamscout --repository-format=docker --location=asia-south1
+gcloud builds submit --config cloudbuild.yaml \
+  --substitutions _API_BASE=https://ott-finder-api-XXXX.asia-south1.run.app/api,_IMAGE=asia-south1-docker.pkg.dev/YOUR_PROJECT_ID/streamscout/web .
+gcloud run deploy streamscout-web --image asia-south1-docker.pkg.dev/YOUR_PROJECT_ID/streamscout/web \
+  --region asia-south1 --allow-unauthenticated
+```
+Use the printed `streamscout-web` address in step 3 (CORS and Supabase). A custom domain can be mapped in Cloud Run > Manage custom domains.

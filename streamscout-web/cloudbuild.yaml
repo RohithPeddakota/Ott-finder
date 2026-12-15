@@ -1,0 +1,6 @@
+# Builds the site image with the API address baked in.
+# Run: gcloud builds submit --config cloudbuild.yaml --substitutions _API_BASE=https://API-URL/api,_IMAGE=asia-south1-docker.pkg.dev/PROJECT_ID/streamscout/web .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "--build-arg", "VITE_API_BASE=${_API_BASE}", "."]
+images: ["${_IMAGE}"]
