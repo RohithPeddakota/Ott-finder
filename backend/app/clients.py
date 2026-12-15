@@ -7,6 +7,7 @@ never include them in error messages.
 import asyncio
 import logging
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -173,3 +174,48 @@ class WatchmodeClient:
             return data if isinstance(data, list) else []
 
         return await self._cache.get_or_set(("sources", watchmode_id, region), load)
+
+
+class MotnClient:
+    """Movie of the Night (Streaming Availability API v4): direct links per platform, including rent and buy."""
+
+    BASE = "https://api.movieofthenight.com/v4"
+
+    def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
+        self._key = settings.motn_api_key
+        self._http = http
+        self._cache = AsyncTTL(maxsize=4096, ttl=6 * 3600)
+
+    @property
+    def configured(self) -> bool:
+        return bool(self._key)
+
+    async def streaming_options(self, media_type: str, tmdb_id: int, country: str) -> list[dict[str, Any]] | None:
+        """Streaming options for one country, or None if the service has no record of the title."""
+        if not self.configured:
+            raise NotConfigured("Movie of the Night", "Movie of the Night API key is not configured on the server.")
+
+        async def load() -> list[dict[str, Any]] | None:
+            path = quote(f"{media_type}/{tmdb_id}", safe="")
+            try:
+                response = await self._http.get(
+                    f"{self.BASE}/shows/{path}",
+                    params={"country": country.lower()},
+                    headers={"X-API-Key": self._key},
+                )
+            except httpx.TimeoutException as exc:
+                raise ApiError("motn_timeout", "Movie of the Night took too long to respond.", 504, "Movie of the Night") from exc
+            except httpx.HTTPError as exc:
+                raise ApiError("motn_unreachable", "Could not reach Movie of the Night.", 502, "Movie of the Night") from exc
+            if response.status_code == 404:
+                return None
+            if response.status_code in (401, 403):
+                raise ApiError("motn_auth", "Movie of the Night rejected the configured API key.", 502, "Movie of the Night")
+            if response.status_code == 429:
+                raise ApiError("motn_quota", "Movie of the Night request quota reached.", 503, "Movie of the Night")
+            if response.status_code >= 400:
+                raise ApiError("motn_error", f"Movie of the Night returned an error ({response.status_code}).", 502, "Movie of the Night")
+            options = (response.json().get("streamingOptions") or {}).get(country.lower())
+            return options if isinstance(options, list) else []
+
+        return await self._cache.get_or_set(("show", media_type, tmdb_id, country.lower()), load)

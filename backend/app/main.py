@@ -10,7 +10,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from .catalog import BrowseQuery, CatalogService, parse_seeds
-from .clients import OMDbClient, TMDBClient, WatchmodeClient
+from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .config import Settings, get_settings
 from .constants import LANGUAGES
 from .errors import ApiError
@@ -61,7 +61,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         )
         tmdb, omdb, wm = TMDBClient(settings, http), OMDbClient(settings, http), WatchmodeClient(settings, http)
         catalog = CatalogService(tmdb, omdb, settings.default_region)
-        app.state.services = Services(settings, tmdb, omdb, wm, catalog, TitleService(tmdb, omdb, wm, catalog))
+        app.state.services = Services(settings, tmdb, omdb, wm, catalog, TitleService(tmdb, omdb, wm, catalog, MotnClient(settings, http)))
         yield
         await http.aclose()
 

@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from .catalog import CatalogService, img, parse_year
-from .clients import OMDbClient, TMDBClient, WatchmodeClient
+from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .constants import LANGUAGE_NAMES, canonical_provider, provider_key
 from .errors import ApiError, NotConfigured
 from .schemas import (
@@ -23,6 +23,7 @@ from .schemas import (
 _PENDING_STATUSES = {"Planned", "In Production", "Post Production", "Rumored"}
 _TMDB_KIND = {"flatrate": "stream", "free": "free", "ads": "free", "rent": "rent", "buy": "buy"}
 _WATCHMODE_KIND = {"sub": "stream", "free": "free", "rent": "rent", "buy": "buy"}
+_MOTN_KIND = {"subscription": "stream", "addon": "stream", "free": "free", "rent": "rent", "buy": "buy"}
 _KEY_ORDER = {"stream": 0, "free": 1, "rent": 2, "buy": 3}
 _CREW_JOBS = ("Director", "Writer", "Screenplay", "Story", "Producer", "Executive Producer", "Original Music Composer", "Director of Photography", "Editor")
 
@@ -42,8 +43,10 @@ class TitleService:
         omdb: OMDbClient,
         watchmode: WatchmodeClient,
         catalog: CatalogService,
+        motn: MotnClient | None = None,
     ) -> None:
         self.tmdb, self.omdb, self.watchmode, self.catalog = tmdb, omdb, watchmode, catalog
+        self.motn = motn
 
     async def raw(self, media_type: str, tmdb_id: int) -> dict[str, Any]:
         extra = "credits,videos,external_ids,similar,recommendations,watch/providers," + (
@@ -236,6 +239,18 @@ class TitleService:
         lookups_ok = False
         justwatch_link: str | None = None
 
+        # 0) Movie of the Night: official links per platform, including rent and buy
+        if self.motn is not None and self.motn.configured:
+            try:
+                motn_entries = await self._motn_entries(media_type, tmdb_id, region)
+                lookups_ok = True
+                if motn_entries is not None:
+                    sources.append("Movie of the Night")
+                    for e in motn_entries:
+                        entries.setdefault((provider_key(e.provider), e.type), e)
+            except (ApiError, NotConfigured) as exc:
+                warnings.append(f"{exc.message} Some direct links may be missing.")
+
         # 1) Watchmode: official deep links
         if self.watchmode.configured:
             try:
@@ -246,7 +261,13 @@ class TitleService:
                 else:
                     sources.append("Watchmode")
                     for e in wm_entries:
-                        entries.setdefault((provider_key(e.provider), e.type), e)
+                        have = entries.get((provider_key(e.provider), e.type))
+                        if have is None:
+                            entries[(provider_key(e.provider), e.type)] = e
+                            continue
+                        have.logo = have.logo or e.logo
+                        have.url = have.url or e.url
+                        have.formats = list(dict.fromkeys([*have.formats, *e.formats]))
             except (ApiError, NotConfigured) as exc:
                 warnings.append(f"{exc.message} Direct links are unavailable right now.")
         else:
@@ -278,6 +299,13 @@ class TitleService:
                             source="justwatch",
                         )
 
+        # 3) Logos: fill any platform TMDB did not list for this title from TMDB's region-wide provider list
+        if self.tmdb.configured and any(not e.logo for e in entries.values()):
+            logos = await self._logo_map(region)
+            for e in entries.values():
+                if not e.logo:
+                    e.logo = logos.get(provider_key(e.provider))
+
         ordered = sorted(entries.values(), key=lambda e: (_KEY_ORDER[e.type], e.provider))
         movie = media_type == "movie"
         release = raw.get("release_date") if movie else raw.get("first_air_date")
@@ -301,6 +329,61 @@ class TitleService:
             justwatch_link=justwatch_link,
             warnings=warnings,
         )
+
+    async def _logo_map(self, region: str) -> dict[str, str]:
+        """provider_key -> logo URL for every platform TMDB knows in this region (cached 24h by the TMDB client)."""
+        movie, tv = await asyncio.gather(
+            self.catalog.providers("movie", region), self.catalog.providers("tv", region), return_exceptions=True
+        )
+        out: dict[str, str] = {}
+        for res in (movie, tv):
+            if isinstance(res, BaseException):
+                continue
+            for p in res:
+                if p.logo:
+                    out.setdefault(provider_key(canonical_provider(p.name)), p.logo)
+        return out
+
+    async def _motn_entries(self, media_type: str, tmdb_id: int, region: str) -> list[AvailabilityEntry] | None:
+        assert self.motn is not None
+        options = await self.motn.streaming_options(media_type, tmdb_id, region)
+        if options is None:
+            return None
+        merged: dict[tuple[str, str], AvailabilityEntry] = {}
+        prices: dict[tuple[str, str], tuple[float, str]] = {}
+        for opt in options:
+            kind = _MOTN_KIND.get(opt.get("type", ""))
+            service = opt.get("service") or {}
+            if not kind or not service.get("name"):
+                continue
+            name = canonical_provider(service["name"])
+            key = (provider_key(name), kind)
+            quality = str(opt["quality"]).upper() if opt.get("quality") else None
+            entry = merged.get(key)
+            if entry is None:
+                addon = (opt.get("addon") or {}).get("name") if opt.get("type") == "addon" else None
+                entry = merged[key] = AvailabilityEntry(
+                    provider=name,
+                    type=kind,  # type: ignore[arg-type]
+                    note=f"via {addon}" if addon else None,
+                    url=_safe_url(opt.get("link")),
+                    source="motn",
+                )
+            elif not entry.url:
+                entry.url = _safe_url(opt.get("link"))
+            if quality and quality not in entry.formats:
+                entry.formats.append(quality)
+            price = opt.get("price") or {}
+            if kind in ("rent", "buy") and price.get("formatted"):
+                try:
+                    amount = float(price.get("amount", "inf"))
+                except (TypeError, ValueError):
+                    amount = float("inf")
+                if key not in prices or amount < prices[key][0]:
+                    prices[key] = (amount, str(price["formatted"]))
+        for key, (_, label) in prices.items():
+            merged[key].note = f"from {label}"
+        return list(merged.values())
 
     async def _watchmode_entries(self, media_type: str, tmdb_id: int, region: str) -> list[AvailabilityEntry] | None:
         wm_id = await self.watchmode.find_title_id(media_type, tmdb_id)

@@ -142,7 +142,7 @@ class AvailabilityEntry(BaseModel):
     note: str | None = None
     formats: list[str] = []
     url: str | None = None  # official deep link (Watchmode only)
-    source: Literal["watchmode", "justwatch"]
+    source: Literal["motn", "watchmode", "justwatch"]
 
 
 class Availability(BaseModel):

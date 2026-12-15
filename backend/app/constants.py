@@ -35,6 +35,7 @@ _PROVIDER_ALIASES = {
     "netflix": "Netflix",
     "amazonprimevideo": "Amazon Prime Video",
     "primevideo": "Amazon Prime Video",
+    "amazon": "Amazon Prime Video",
     "amazonvideo": "Amazon Prime Video",
     "amazonprimevideowithads": "Amazon Prime Video",
     "disneyplushotstar": "Disney+ Hotstar",
@@ -49,8 +50,12 @@ _PROVIDER_ALIASES = {
     "sunnxt": "Sun NXT",
     "appletvplus": "Apple TV+",
     "appletv": "Apple TV",
+    "appletvstore": "Apple TV",
+    "appleitunes": "Apple TV",
+    "itunes": "Apple TV",
     "jiocinema": "JioCinema",
     "mxplayer": "MX Player",
+    "etvwin": "ETV Win",
     "youtube": "YouTube",
     "googleplaymovies": "Google Play Movies",
     "lionsgateplay": "Lionsgate Play",
@@ -66,4 +71,20 @@ def provider_key(name: str) -> str:
 
 
 def canonical_provider(name: str) -> str:
-    return _PROVIDER_ALIASES.get(provider_key(name), name.strip())
+    key = provider_key(name)
+    # "SonyLIV Amazon Channel", "Amazon MX Player": same platform, reached through Amazon.
+    if key.endswith("amazonchannel"):
+        key = key[: -len("amazonchannel")]
+    if key.startswith("amazon") and key != "amazon" and "video" not in key:
+        key = key[len("amazon"):]
+    if key in _PROVIDER_ALIASES:
+        return _PROVIDER_ALIASES[key]
+    if key.startswith(("amazonprime", "amazonvideo", "primevideo")):
+        return "Amazon Prime Video"
+    if key.startswith(("appletv", "appleitunes")) and "plus" not in key:
+        return "Apple TV"
+    if key.startswith("sonyliv"):
+        return "SonyLIV"
+    if key.startswith("mxplayer"):
+        return "MX Player"
+    return name.strip()

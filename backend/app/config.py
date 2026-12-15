@@ -10,8 +10,9 @@ class Settings(BaseSettings):
     tmdb_read_token: str = ""
     omdb_api_key: str = ""
     watchmode_api_key: str = ""
+    motn_api_key: str = ""
     default_region: str = "IN"
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,https://ott-finder.embarko.app"
 
     @property
     def cors_list(self) -> list[str]:
