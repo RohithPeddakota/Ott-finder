@@ -1,6 +1,8 @@
 import { Bookmark, Check, Clock, Heart, Loader2, LogOut, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { ProfileHero } from '../components/ProfileHero'
+import { TasteStats } from '../components/TasteStats'
 import { TitleCard } from '../components/TitleCard'
 import { useAuth } from '../context/AuthContext'
 import { useLibrary, type LibraryItem } from '../context/LibraryContext'
@@ -18,6 +20,16 @@ const AVATARS = [
 'from-teal-500 to-emerald-300',
 ]
 const AVATAR_KEY = 'ss:avatar'
+const ICON_KEY = 'ss:avatar-icon'
+const ICONS = ['🎬', '🍿', '🎭', '🦸', '👽', '🚀', '🐉', '🧙', '🕵️', '🎮', '🐼', '🦊']
+function readIcon(): string {
+try {
+const v = localStorage.getItem(ICON_KEY) ?? ''
+return ICONS.includes(v) ? v : ''
+} catch {
+return ''
+}
+}
 function readAvatar(): number {
 try {
 const n = Number(localStorage.getItem(AVATAR_KEY))
@@ -32,7 +44,7 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof User }> = [
 { id: 'account', label: 'Account', icon: User },
 { id: 'security', label: 'Security', icon: ShieldCheck },
 ]
-function Shelf({ title, items, empty }: { title: string; items: LibraryItem[]; empty: string }) {
+function Shelf({ title, items, empty, onRemove }: { title: string; items: LibraryItem[]; empty: string; onRemove?: (i: LibraryItem) => void }) {
 return (
 <section aria-label={title} className="animate-fade-up">
 <div className="mb-3 flex items-end justify-between gap-4">
@@ -49,7 +61,7 @@ See all
 ) : (
 <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 pt-1 sm:-mx-6 sm:scroll-px-6 sm:px-6">
 {items.slice(0, 12).map((i, n) => (
-<TitleCard key={`${i.kind}-${i.media_type}-${i.id}`} item={i} delay={n} className="w-36 shrink-0 snap-start sm:w-40 lg:w-44" />
+<TitleCard key={`${i.kind}-${i.media_type}-${i.id}`} item={i} delay={n} onRemove={onRemove ? () => onRemove(i) : undefined} className="w-36 shrink-0 snap-start sm:w-40 lg:w-44" />
 ))}
 </div>
 )}
@@ -62,6 +74,7 @@ const lib = useLibrary()
 const { toast } = useToast()
 const [tab, setTab] = useState<Tab>('overview')
 const [avatar, setAvatar] = useState<number>(readAvatar)
+const [icon, setIcon] = useState<string>(readIcon)
 const [name, setName] = useState<string | null>(null)
 const [nameBusy, setNameBusy] = useState(false)
 const [password, setPassword] = useState('')
@@ -112,6 +125,17 @@ localStorage.setItem(AVATAR_KEY, String(n))
 /* storage unavailable */
 }
 }
+function pickIcon(v: string) {
+setIcon(v)
+try {
+localStorage.setItem(ICON_KEY, v)
+} catch {
+/* storage unavailable */
+}
+}
+function removeItem(i: LibraryItem) {
+void lib.remove(i.kind, i.media_type, i.id)
+}
 async function saveName(e: FormEvent) {
 e.preventDefault()
 setNameBusy(true)
@@ -143,7 +167,7 @@ return (
 <div className={cn('pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gradient-to-br opacity-30 blur-3xl', AVATARS[avatar])} aria-hidden />
 <div className="relative flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
 <div className={cn('grid h-24 w-24 shrink-0 place-items-center rounded-3xl bg-gradient-to-br text-5xl font-extrabold text-white shadow-2xl ring-4 ring-white/10 sm:h-28 sm:w-28', AVATARS[avatar])} aria-hidden>
-{initial}
+{icon || initial}
 </div>
 <div className="min-w-0 flex-1">
 <p className="text-xs font-semibold uppercase tracking-widest text-muted">Profile</p>
@@ -186,13 +210,35 @@ return (
 <div key={tab} className="mt-6 animate-page">
 {tab === 'overview' && (
 <div className="space-y-8">
+{watchlist.length > 0 ? (
+<>
+<ProfileHero item={watchlist[0]} onRemove={() => removeItem(watchlist[0])} />
+{watchlist.length > 1 && <Shelf title="Up next" items={watchlist.slice(1)} empty="" onRemove={removeItem} />}
+</>
+) : (
 <Shelf title="My list" items={watchlist} empty="Save titles you want to watch later and they will show up here." />
-<Shelf title="Favourites" items={favourites} empty="Tap the heart on any title to add it to your favourites." />
-<Shelf title="Recently viewed" items={recent} empty="Titles you open will appear here." />
+)}
+<TasteStats items={[...favourites, ...watchlist, ...recent]} />
+<Shelf title="Favourites" items={favourites} empty="Tap the heart on any title to add it to your favourites." onRemove={removeItem} />
+<Shelf title="Recently viewed" items={recent} empty="Titles you open will appear here." onRemove={removeItem} />
 </div>
 )}
 {tab === 'account' && (
 <div className="space-y-6">
+<section className="card-surface p-5" aria-labelledby="icon-h">
+<h2 id="icon-h" className="text-lg font-bold">Profile icon</h2>
+<p className="mt-1 text-sm text-muted">Choose an icon, or keep your initial. Saved on this device.</p>
+<div className="mt-4 flex flex-wrap gap-3">
+<button type="button" onClick={() => pickIcon('')} aria-label="Use my initial" aria-pressed={icon === ''} className={cn('grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br text-xl font-extrabold text-white transition duration-300 hover:scale-110 active:scale-95', AVATARS[avatar], icon === '' && 'ring-2 ring-white ring-offset-2 ring-offset-bg')}>
+{initial}
+</button>
+{ICONS.map((e) => (
+<button key={e} type="button" onClick={() => pickIcon(e)} aria-label={`Icon ${e}`} aria-pressed={icon === e} className={cn('grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br text-2xl transition duration-300 hover:scale-110 active:scale-95', AVATARS[avatar], icon === e && 'ring-2 ring-white ring-offset-2 ring-offset-bg')}>
+{e}
+</button>
+))}
+</div>
+</section>
 <section className="card-surface p-5" aria-labelledby="avatar-h">
 <h2 id="avatar-h" className="text-lg font-bold">Profile colour</h2>
 <p className="mt-1 text-sm text-muted">Pick the colour of your profile icon. Saved on this device.</p>
