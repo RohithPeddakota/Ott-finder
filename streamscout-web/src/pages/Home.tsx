@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { ErrorState } from '../components/ErrorState'
 import { Row } from '../components/Row'
 import { SearchBar } from '../components/SearchBar'
+import { TasteRows } from '../components/TasteRows'
 import { useLibrary } from '../context/LibraryContext'
 import { useRegion } from '../context/RegionContext'
 import { api } from '../lib/api'
@@ -206,6 +207,7 @@ return (
 <Row title="Trending Web Series" viewAllHref="/browse?type=tv&sort=popularity" {...common('trending_series')} />
 <Row title="Popular on OTT Today" subtitle={`Most-watched titles streaming in ${region}`} {...common('popular_on_ott')} />
 <Personalized />
+<TasteRows />
 <Row title="Top Rated Movies" viewAllHref="/browse?type=movie&sort=rating" {...common('top_rated_movies')} />
 <Row title="Top Rated Series" viewAllHref="/browse?type=tv&sort=rating" {...common('top_rated_series')} />
 <Row title="Recently Released Movies" subtitle="Released in the last 60 days" viewAllHref="/browse?type=movie&sort=newest" {...common('recent_movies')} />
