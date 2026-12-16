@@ -88,3 +88,22 @@ def canonical_provider(name: str) -> str:
     if key.startswith("mxplayer"):
         return "MX Player"
     return name.strip()
+
+
+# ISO 639-1 / 639-2 codes -> display names, for audio and subtitle languages.
+_LANG_CODES = {
+    "en": "English", "eng": "English", "hi": "Hindi", "hin": "Hindi", "te": "Telugu", "tel": "Telugu",
+    "ta": "Tamil", "tam": "Tamil", "ml": "Malayalam", "mal": "Malayalam", "kn": "Kannada", "kan": "Kannada",
+    "bn": "Bengali", "ben": "Bengali", "mr": "Marathi", "mar": "Marathi", "pa": "Punjabi", "pan": "Punjabi",
+    "gu": "Gujarati", "guj": "Gujarati", "ur": "Urdu", "urd": "Urdu", "ko": "Korean", "kor": "Korean",
+    "ja": "Japanese", "jpn": "Japanese", "es": "Spanish", "spa": "Spanish", "fr": "French", "fra": "French",
+    "fre": "French", "de": "German", "deu": "German", "ger": "German", "zh": "Chinese", "zho": "Chinese",
+    "chi": "Chinese", "it": "Italian", "ita": "Italian", "pt": "Portuguese", "por": "Portuguese",
+    "ru": "Russian", "rus": "Russian", "th": "Thai", "tha": "Thai", "tr": "Turkish", "tur": "Turkish",
+    "ar": "Arabic", "ara": "Arabic", "id": "Indonesian", "ind": "Indonesian",
+}
+
+
+def language_name(code: object) -> str | None:
+    """Display name for a language code, or None when we do not know it (so nothing is guessed)."""
+    return _LANG_CODES.get(str(code or "").strip().lower().split("-")[0])

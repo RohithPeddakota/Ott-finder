@@ -131,6 +131,8 @@ logo: string | null
 type: 'stream' | 'free' | 'rent' | 'buy'
 note: string | null
 formats: string[]
+audio_languages?: string[]
+subtitle_languages?: string[]
 url: string | null
 source: 'motn' | 'watchmode' | 'justwatch'
 }

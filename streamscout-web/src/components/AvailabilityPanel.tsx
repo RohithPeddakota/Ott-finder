@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, ExternalLink, Info, Play, SearchX, Tv2 } from 'lucide-react'
+import { CalendarClock, ExternalLink, Globe2, Info, Play, SearchX, Tv2 } from 'lucide-react'
+import { useState } from 'react'
 import { useRegion } from '../context/RegionContext'
 import { api } from '../lib/api'
 import type { AvailabilityEntry, MediaType } from '../lib/types'
@@ -53,6 +54,8 @@ continue
 const keep = !prev.url && e.url ? { ...e, formats: [...e.formats] } : prev
 const other = keep === prev ? e : prev
 keep.formats = Array.from(new Set([...keep.formats, ...other.formats]))
+keep.audio_languages = Array.from(new Set([...(keep.audio_languages ?? []), ...(other.audio_languages ?? [])]))
+keep.subtitle_languages = Array.from(new Set([...(keep.subtitle_languages ?? []), ...(other.subtitle_languages ?? [])]))
 keep.logo = keep.logo ?? other.logo
 keep.note = keep.note ?? other.note
 out.set(key, keep)
@@ -79,6 +82,8 @@ key: string
 provider: string
 logo: string | null
 options: AvailabilityEntry[]
+audio: string[]
+subs: string[]
 }
 
 /** One card per platform, with a button for each way to get the title there (stream, rent, buy...). */
@@ -86,9 +91,11 @@ function mergePlatforms(entries: AvailabilityEntry[]): Platform[] {
 const map = new Map<string, Platform>()
 for (const e of dedupeEntries(entries)) {
 const key = providerKey(e.provider)
-const p = map.get(key) ?? { key, provider: e.provider, logo: null, options: [] }
+const p = map.get(key) ?? { key, provider: e.provider, logo: null, options: [], audio: [], subs: [] }
 p.logo = p.logo ?? e.logo ?? null
 p.options.push(e)
+p.audio = Array.from(new Set([...p.audio, ...(e.audio_languages ?? [])]))
+p.subs = Array.from(new Set([...p.subs, ...(e.subtitle_languages ?? [])]))
 map.set(key, p)
 }
 const list = Array.from(map.values())
@@ -124,9 +131,22 @@ aria-label={direct ? `${TYPE_LABEL[entry.type]} on ${entry.provider} (opens the 
 )
 }
 
-function PlatformCard({ platform, title, region }: { platform: Platform; title: string; region: string }) {
+const LANG_KEY = 'ss:watchlang'
+function readLang(): string {
+try {
+return localStorage.getItem(LANG_KEY) ?? ''
+} catch {
+return ''
+}
+}
+function shortList(list: string[], max = 5): string {
+return list.length > max ? `${list.slice(0, max).join(', ')} +${list.length - max}` : list.join(', ')
+}
+function PlatformCard({ platform, title, region, lang }: { platform: Platform; title: string; region: string; lang: string }) {
+const hasLang = lang !== '' && platform.audio.includes(lang)
+const missLang = lang !== '' && !hasLang
 return (
-<div className="rounded-2xl border border-line bg-surface2/50 p-2.5">
+<div className={cn('rounded-2xl border bg-surface2/50 p-2.5 transition', hasLang ? 'border-accent' : 'border-line', missLang && 'opacity-60')}>
 <div className="flex items-center gap-3">
 {platform.logo ? (
 <img src={platform.logo} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
@@ -136,7 +156,15 @@ return (
 </span>
 )}
 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{platform.provider}</span>
+{hasLang && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-accent-fg">{lang} audio</span>}
 </div>
+{(platform.audio.length > 0 || platform.subs.length > 0) && (
+<div className="mt-2 space-y-0.5 text-xs text-muted">
+{platform.audio.length > 0 && <p><b className="text-fg">Audio:</b> {shortList(platform.audio)}</p>}
+{platform.subs.length > 0 && <p><b className="text-fg">Subtitles:</b> {shortList(platform.subs)}</p>}
+</div>
+)}
+{missLang && <p className="mt-1 text-xs text-muted">{lang} audio isn&apos;t listed for this platform.</p>}
 <div className="mt-2.5 flex flex-wrap gap-2">
 {platform.options.map((o) => (
 <OptionButton key={o.type} entry={o} title={title} region={region} />
@@ -160,8 +188,21 @@ queryFn: () => api.availability(type, id, region),
 staleTime: 10 * 60_000,
 })
 const regionOptions = countries.data?.length ? countries.data : FALLBACK_REGIONS
+const [lang, setLang] = useState<string>(readLang)
 const regionName = regionOptions.find((c) => c.code === region)?.name ?? region
 const data = q.data
+const audioLangs = Array.from(new Set((data?.entries ?? []).flatMap((e) => e.audio_languages ?? []))).sort()
+const activeLang = audioLangs.includes(lang) ? lang : ''
+function pickLang(v: string) {
+setLang(v)
+try {
+localStorage.setItem(LANG_KEY, v)
+} catch {
+/* storage unavailable */
+}
+}
+const platforms = data ? mergePlatforms(data.entries) : []
+if (activeLang) platforms.sort((a, b) => Number(b.audio.includes(activeLang)) - Number(a.audio.includes(activeLang)))
 return (
 <section className="card-surface space-y-4 p-5" aria-labelledby="where-h">
 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -203,10 +244,24 @@ None of our data sources list this title to stream, rent or buy in {regionName}.
 Our availability sources didn&apos;t respond. Please try again in a moment.
 </Banner>
 )}
+{audioLangs.length > 0 && (
+<label className="flex flex-wrap items-center gap-2 text-sm">
+<Globe2 className="h-4 w-4 text-accent" aria-hidden />
+<span className="font-semibold">Watch in your language</span>
+<select className="input !w-auto !py-1.5" value={activeLang} onChange={(e) => pickLang(e.target.value)} aria-label="Preferred audio language">
+<option value="">Any language</option>
+{audioLangs.map((l) => (
+<option key={l} value={l}>
+{l}
+</option>
+))}
+</select>
+</label>
+)}
 {data.entries.length > 0 && (
 <div className="grid gap-2 sm:grid-cols-2">
-{mergePlatforms(data.entries).map((p) => (
-<PlatformCard key={p.key} platform={p} title={title} region={region} />
+{platforms.map((p) => (
+<PlatformCard key={p.key} platform={p} title={title} region={region} lang={activeLang} />
 ))}
 </div>
 )}
@@ -225,6 +280,9 @@ See the full listing on TMDB (JustWatch data) <ExternalLink className="h-3.5 w-3
 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> {w}
 </p>
 ))}
+{data.entries.length > 0 && audioLangs.length === 0 && (
+<p>Audio and subtitle languages are shown only when our data source reports them for a platform.</p>
+)}
 {data.entries.some((e) => !e.url) && data.entries.length > 0 && (
 <p>Outlined buttons open a search for this title on the platform (or JustWatch), because no direct title link was available for them.</p>
 )}

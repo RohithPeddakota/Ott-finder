@@ -6,7 +6,7 @@ from typing import Any
 
 from .catalog import CatalogService, img, parse_year
 from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
-from .constants import LANGUAGE_NAMES, canonical_provider, provider_key
+from .constants import LANGUAGE_NAMES, canonical_provider, language_name, provider_key
 from .errors import ApiError, NotConfigured
 from .schemas import (
     Availability,
@@ -344,6 +344,19 @@ class TitleService:
                     out.setdefault(provider_key(canonical_provider(p.name)), p.logo)
         return out
 
+    @staticmethod
+    def _motn_langs(rows: Any) -> list[str]:
+        """Language names from a Movie of the Night audios/subtitles list. Unknown shapes or codes give nothing."""
+        out: list[str] = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            loc = row.get("locale") if isinstance(row.get("locale"), dict) else row
+            name = language_name(loc.get("language"))
+            if name and name not in out:
+                out.append(name)
+        return out
+
     async def _motn_entries(self, media_type: str, tmdb_id: int, region: str) -> list[AvailabilityEntry] | None:
         assert self.motn is not None
         options = await self.motn.streaming_options(media_type, tmdb_id, region)
@@ -373,6 +386,12 @@ class TitleService:
                 entry.url = _safe_url(opt.get("link"))
             if quality and quality not in entry.formats:
                 entry.formats.append(quality)
+            for lang in self._motn_langs(opt.get("audios")):
+                if lang not in entry.audio_languages:
+                    entry.audio_languages.append(lang)
+            for lang in self._motn_langs(opt.get("subtitles")):
+                if lang not in entry.subtitle_languages:
+                    entry.subtitle_languages.append(lang)
             price = opt.get("price") or {}
             if kind in ("rent", "buy") and price.get("formatted"):
                 try:

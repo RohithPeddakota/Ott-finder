@@ -141,6 +141,8 @@ class AvailabilityEntry(BaseModel):
     type: Literal["stream", "free", "rent", "buy"]
     note: str | None = None
     formats: list[str] = []
+    audio_languages: list[str] = []  # only what the source reports
+    subtitle_languages: list[str] = []
     url: str | None = None  # official deep link (Watchmode only)
     source: Literal["motn", "watchmode", "justwatch"]
 
