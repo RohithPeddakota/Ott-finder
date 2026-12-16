@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Smartphone, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { MOBILE_LOGIN } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 export function AuthModal() {
@@ -162,10 +163,12 @@ Continue with Google
 </svg>
 Continue with X
 </button>
+{MOBILE_LOGIN && (
 <button type="button" onClick={() => { setPhoneMode(true); setMessage(null) }} disabled={busy} className="btn-ghost w-full">
 <Smartphone className="h-4 w-4" aria-hidden />
 Continue with mobile
 </button>
+)}
 <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
 <span className="h-px flex-1 bg-line" /> or use email <span className="h-px flex-1 bg-line" />
 </div>
