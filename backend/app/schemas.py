@@ -172,3 +172,19 @@ class Health(BaseModel):
     status: str = "ok"
     region: str
     integrations: dict[str, bool] = Field(default_factory=dict)
+
+
+class PersonDetail(BaseModel):
+    id: int
+    name: str
+    profile: str | None = None
+    biography: str = ""
+    known_for_department: str | None = None
+    birthday: str | None = None
+    deathday: str | None = None
+    place_of_birth: str | None = None
+    also_known_as: list[str] = []
+    imdb_url: str | None = None
+    tmdb_url: str
+    known_for: list[TitleCard] = []
+    filmography: list[TitleCard] = []

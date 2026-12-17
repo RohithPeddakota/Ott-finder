@@ -7,6 +7,7 @@ import { useUpdateCheck } from './hooks/useUpdateCheck'
 import Browse from './pages/Browse'
 import Home from './pages/Home'
 import Library from './pages/Library'
+import PersonPage from './pages/Person'
 import NotFound from './pages/NotFound'
 import Profile from './pages/Profile'
 import TitleDetailPage from './pages/TitleDetail'
@@ -32,6 +33,7 @@ return (
 <Route path="/library" element={<Library />} />
 <Route path="/profile" element={<Profile />} />
 <Route path="/title/:type/:id" element={<TitleDetailPage />} />
+<Route path="/person/:id" element={<PersonPage />} />
 <Route path="*" element={<NotFound />} />
 </Routes>
 </div>

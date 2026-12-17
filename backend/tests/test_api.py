@@ -39,6 +39,10 @@ def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(200, json={"genres": [{"id": 18, "name": "Drama"}]})
         if path == "/3/movie/550":
             return httpx.Response(200, json=DETAIL)
+        if path == "/3/person/1":
+            return httpx.Response(200, json={"id": 1, "name": "Brad Pitt", "biography": "Actor.", "profile_path": "/x.jpg",
+                "birthday": "1963-12-18", "known_for_department": "Acting", "external_ids": {"imdb_id": "nm0000093"},
+                "combined_credits": {"cast": [MOVIE, MOVIE, {**MOVIE, "id": 7, "media_type": "person"}], "crew": []}})
         if path == "/3/movie/999":
             return httpx.Response(404, json={})
         if "/search/" in path:
@@ -161,3 +165,11 @@ def test_imdb_filter_without_omdb_key_is_explicit(monkeypatch):
 
 def test_keys_never_leak_into_errors(client):
     assert "test-key" not in json.dumps(client.get("/api/titles/movie/999").json())
+
+
+def test_person_detail_dedupes_credits(client):
+    r = client.get("/api/people/1")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["name"] == "Brad Pitt" and d["imdb_url"].endswith("nm0000093/")
+    assert len(d["filmography"]) == 1 and d["known_for"][0]["id"] == 550

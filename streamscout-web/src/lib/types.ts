@@ -175,3 +175,19 @@ min_imdb: string
 sort: string
 page: number
 }
+
+export interface PersonDetail {
+id: number
+name: string
+profile: string | null
+biography: string
+known_for_department: string | null
+birthday: string | null
+deathday: string | null
+place_of_birth: string | null
+also_known_as: string[]
+imdb_url: string | null
+tmdb_url: string
+known_for: TitleCardData[]
+filmography: TitleCardData[]
+}

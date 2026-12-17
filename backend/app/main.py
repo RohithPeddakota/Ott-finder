@@ -21,6 +21,7 @@ from .schemas import (
     Genre,
     Health,
     HomeResponse,
+    PersonDetail,
     Provider,
     Ratings,
     Suggestion,
@@ -155,6 +156,10 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     @app.get("/api/titles/{media_type}/{tmdb_id}", response_model=TitleDetail)
     async def title_detail(svc: Svc, media_type: MediaPath, tmdb_id: Annotated[int, Path(ge=1)]) -> TitleDetail:
         return await svc.titles.detail(media_type, tmdb_id)
+
+    @app.get("/api/people/{person_id}", response_model=PersonDetail)
+    async def person_detail(svc: Svc, person_id: Annotated[int, Path(ge=1)]) -> PersonDetail:
+        return await svc.titles.person(person_id)
 
     @app.get("/api/titles/{media_type}/{tmdb_id}/ratings", response_model=Ratings)
     async def title_ratings(svc: Svc, media_type: MediaPath, tmdb_id: Annotated[int, Path(ge=1)]) -> Ratings:

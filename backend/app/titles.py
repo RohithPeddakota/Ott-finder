@@ -14,6 +14,7 @@ from .schemas import (
     Certification,
     Genre,
     Person,
+    PersonDetail,
     RatingValue,
     Ratings,
     TitleDetail,
@@ -59,6 +60,41 @@ class TitleService:
         )
 
     # ---------- details ----------
+    async def person(self, person_id: int) -> PersonDetail:
+        raw, genre_map = await asyncio.gather(
+            self.tmdb.get(f"/person/{person_id}", append_to_response="combined_credits,external_ids"),
+            self.catalog.genre_map(),
+        )
+        credits = raw.get("combined_credits") or {}
+        rows = list(credits.get("cast", [])) + [c for c in credits.get("crew", []) if c.get("job") in ("Director", "Creator")]
+        seen: set[tuple[str, int]] = set()
+        unique: list[dict[str, Any]] = []
+        for r in rows:
+            key = (r.get("media_type"), r.get("id"))
+            if r.get("media_type") in ("movie", "tv") and key not in seen:
+                seen.add(key)
+                unique.append(r)
+        cards = [c for c in (self.catalog.to_card(r, genre_map) for r in unique) if c]
+        by_votes = sorted(cards, key=lambda c: (c.tmdb_votes, c.popularity), reverse=True)
+        known_for = [c for c in by_votes if c.poster][:12]
+        filmography = sorted(cards, key=lambda c: c.release_date or "9999", reverse=True)[:80]
+        imdb_id = raw.get("imdb_id") or (raw.get("external_ids") or {}).get("imdb_id") or None
+        return PersonDetail(
+            id=raw["id"],
+            name=raw.get("name") or "Unknown",
+            profile=img(raw.get("profile_path"), "h632"),
+            biography=(raw.get("biography") or "").strip(),
+            known_for_department=raw.get("known_for_department") or None,
+            birthday=raw.get("birthday") or None,
+            deathday=raw.get("deathday") or None,
+            place_of_birth=raw.get("place_of_birth") or None,
+            also_known_as=(raw.get("also_known_as") or [])[:5],
+            imdb_url=f"https://www.imdb.com/name/{imdb_id}/" if imdb_id else None,
+            tmdb_url=f"https://www.themoviedb.org/person/{person_id}",
+            known_for=known_for,
+            filmography=filmography,
+        )
+
     async def detail(self, media_type: str, tmdb_id: int) -> TitleDetail:
         raw, genre_map = await asyncio.gather(self.raw(media_type, tmdb_id), self.catalog.genre_map())
         movie = media_type == "movie"

@@ -1,4 +1,5 @@
 import type {
+  PersonDetail,
 Availability, BrowseFilters, BrowseResponse, Country, Genre, Health, HomeResponse, Language,
 Provider, Ratings, Suggestion, TitleCardData, TitleDetail,
 } from './types'
@@ -80,6 +81,7 @@ sort: f.sort,
 page: f.page,
 region,
 }),
+person: (id: number) => request<PersonDetail>(`/people/${id}`),
 title: (type: string, id: number) => request<TitleDetail>(`/titles/${type}/${id}`),
 ratings: (type: string, id: number) => request<Ratings>(`/titles/${type}/${id}/ratings`),
 availability: (type: string, id: number, region: string) =>
