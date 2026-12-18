@@ -1,7 +1,8 @@
-import { Bookmark, Clock, Compass, Download, Heart, Loader2, LogOut, Pencil, ShieldCheck, User } from 'lucide-react'
+import { Bookmark, Compass, Download, Loader2, Pencil, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
+import { ProfileCover } from '../components/ProfileCover'
 import { ProfileEditor } from '../components/ProfileEditor'
 import { ProfileHero } from '../components/ProfileHero'
 import { TasteStats } from '../components/TasteStats'
@@ -115,10 +116,13 @@ const joined = user.created_at ? new Date(user.created_at).toLocaleDateString('e
 const watchlist = lib.list('watchlist')
 const favourites = lib.list('favourite')
 const recent = lib.list('recent')
+const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()
+const isNew = watchlist.length + favourites.length + recent.length === 0
 const stats = [
-{ label: 'My list', value: watchlist.length, icon: Bookmark },
-{ label: 'Favourites', value: favourites.length, icon: Heart },
-{ label: 'Viewed', value: recent.length, icon: Clock },
+{ label: 'On my list', value: watchlist.length, to: '/library' },
+{ label: 'Favourites', value: favourites.length, to: '/library' },
+{ label: 'Opened', value: recent.length, to: '/library' },
+{ label: 'Added this month', value: [...watchlist, ...favourites].filter((i) => new Date(i.at).getTime() >= monthStart).length, to: '/library' },
 ]
 function pickAvatar(n: number) {
 setAvatar(n)
@@ -173,45 +177,18 @@ toast('Password updated')
 }
 return (
 <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-<section className="glass relative overflow-hidden rounded-3xl p-6 sm:p-8 animate-pop-in" aria-label="Profile">
-<div className={cn('pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gradient-to-br opacity-30 blur-3xl', AVATARS[avatar])} aria-hidden />
-<div className="relative flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
-<div className={cn('grid h-24 w-24 shrink-0 place-items-center rounded-3xl bg-gradient-to-br text-5xl font-extrabold text-white shadow-2xl ring-4 ring-white/10 sm:h-28 sm:w-28', AVATARS[avatar])} aria-hidden>
-{icon || initial}
-</div>
-<div className="min-w-0 flex-1">
-<p className="text-xs font-semibold uppercase tracking-widest text-muted">Profile</p>
-<h1 className="truncate text-3xl font-extrabold sm:text-4xl">{display}</h1>
-<p className="mt-1 break-all text-sm text-muted">{user.email}</p>
-<div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
-{providers.map((p) => (
-<span key={p} className="chip !cursor-default">{PROVIDER_LABEL[p] ?? p}</span>
-))}
-{joined && <span className="chip !cursor-default">Member since {joined}</span>}
-</div>
-</div>
-<div className="flex shrink-0 flex-wrap justify-center gap-2">
-<button type="button" onClick={() => setEditing(true)} className="btn-primary">
-<Pencil className="h-4 w-4" aria-hidden /> Edit profile
-</button>
-<button type="button" onClick={() => void signOut()} className="btn-ghost">
-<LogOut className="h-4 w-4" aria-hidden /> Sign out
-</button>
-</div>
-</div>
-<div className="relative mt-6 grid grid-cols-3 gap-3">
-{stats.map((s) => {
-const Icon = s.icon
-return (
-<Link key={s.label} to="/library" className="glass rounded-2xl p-3 text-center transition duration-300 hover:-translate-y-0.5 active:scale-95 sm:p-4">
-<Icon className="mx-auto h-4 w-4 text-accent" aria-hidden />
-<p className="mt-1 text-2xl font-extrabold sm:text-3xl">{s.value}</p>
-<p className="text-xs text-muted">{s.label}</p>
-</Link>
-)
-})}
-</div>
-</section>
+<ProfileCover
+name={display}
+email={user.email}
+glyph={icon || initial}
+gradient={AVATARS[avatar]}
+posters={[...favourites, ...watchlist, ...recent].map((i) => i.poster).filter((p): p is string => !!p).filter((p, n, arr) => arr.indexOf(p) === n).slice(0, 12)}
+providers={providers.map((p) => PROVIDER_LABEL[p] ?? p)}
+joined={joined}
+stats={stats}
+onEdit={() => setEditing(true)}
+onSignOut={() => void signOut()}
+/>
 <div className="glass-bar sticky top-16 z-30 -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 py-2 sm:mx-0 sm:rounded-full sm:px-3" role="tablist" aria-label="Profile sections">
 {TABS.map((t) => {
 const Icon = t.icon
@@ -225,7 +202,7 @@ return (
 <div key={tab} className="mt-6 animate-page">
 {tab === 'overview' && (
 <div className="space-y-8">
-{watchlist.length + favourites.length + recent.length === 0 && (
+{isNew && (
 <section className="card-surface p-6 text-center sm:p-8" aria-label="Get started">
 <h2 className="text-xl font-extrabold">Welcome to StreamScout</h2>
 <p className="mx-auto mt-1 max-w-md text-sm text-muted">Your profile fills up as you explore. Start with any of these:</p>
@@ -237,18 +214,18 @@ return (
 <Link to="/browse" className="btn-primary mt-5"><Compass className="h-4 w-4" aria-hidden /> Start browsing</Link>
 </section>
 )}
-{watchlist.length > 0 ? (
+{!isNew && (watchlist.length > 0 ? (
 <>
 <ProfileHero item={watchlist[0]} onRemove={() => removeItem(watchlist[0])} />
 {watchlist.length > 1 && <Shelf title="Up next" items={watchlist.slice(1)} empty="" onRemove={removeItem} />}
 </>
 ) : (
 <Shelf title="My list" items={watchlist} empty="Save titles you want to watch later and they will show up here." />
-)}
-<TasteStats items={[...favourites, ...watchlist, ...recent]} />
+))}
+{!isNew && <TasteStats items={[...favourites, ...watchlist, ...recent]} />}
 <Achievements watchlist={watchlist} favourites={favourites} recent={recent} />
-<Shelf title="Favourites" items={favourites} empty="Tap the heart on any title to add it to your favourites." onRemove={removeItem} />
-<Shelf title="Recently viewed" items={recent} empty="Titles you open will appear here." onRemove={removeItem} />
+{!isNew && <Shelf title="Favourites" items={favourites} empty="Tap the heart on any title to add it to your favourites." onRemove={removeItem} />}
+{!isNew && <Shelf title="Recently viewed" items={recent} empty="Titles you open will appear here." onRemove={removeItem} />}
 </div>
 )}
 {tab === 'account' && (
