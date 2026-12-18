@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /profile
+Disallow: /library
+
+Sitemap: https://www.streamscout.dpdns.org/sitemap.xml
