@@ -11,3 +11,7 @@ export const MOBILE_LOGIN = false
 export const AFFILIATE_ENABLED = true
 export const AMAZON_ASSOCIATE_TAG = 'streamscout74-21'
 export const PRIME_PLANS_URL = `https://www.amazon.in/prime?tag=${AMAZON_ASSOCIATE_TAG}`
+
+// Cloudflare Turnstile bot check on email sign-in and sign-up. The site key is public by design;
+// the secret key lives only in the Supabase dashboard (Authentication > Attack Protection).
+export const TURNSTILE_SITE_KEY = '0x4AAAAAAG12D-Vl6Dqo-i1r'

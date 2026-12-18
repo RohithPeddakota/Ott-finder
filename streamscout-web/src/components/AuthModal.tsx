@@ -1,8 +1,9 @@
 import { ArrowLeft, Loader2, Smartphone, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { MOBILE_LOGIN } from '../config'
+import { MOBILE_LOGIN, TURNSTILE_SITE_KEY } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
+import { TurnstileWidget } from './TurnstileWidget'
 export function AuthModal() {
 const { modalOpen, closeModal, available, signIn, signUp, signInWithGoogle, signInWithX, sendPhoneCode, verifyPhoneCode } = useAuth()
 const { toast } = useToast()
@@ -10,6 +11,9 @@ const [mode, setMode] = useState<'in' | 'up'>('in')
 const [email, setEmail] = useState('')
 const [password, setPassword] = useState('')
 const [busy, setBusy] = useState(false)
+const [captcha, setCaptcha] = useState<string | null>(null)
+const [captchaDown, setCaptchaDown] = useState(false)
+const [captchaRound, setCaptchaRound] = useState(0)
 const [phoneMode, setPhoneMode] = useState(false)
 const [mobile, setMobile] = useState('')
 const [code, setCode] = useState('')
@@ -36,8 +40,12 @@ async function submit(e: FormEvent) {
 e.preventDefault()
 setBusy(true)
 setMessage(null)
-const result = mode === 'in' ? await signIn(email.trim(), password) : await signUp(email.trim(), password)
+const token = captcha ?? undefined
+const result = mode === 'in' ? await signIn(email.trim(), password, token) : await signUp(email.trim(), password, token)
 setBusy(false)
+// A bot-check token works once, so ask for a new one whatever the outcome.
+setCaptcha(null)
+setCaptchaRound((n) => n + 1)
 if (result === 'CONFIRM_EMAIL') {
 setMessage({ text: 'Check your inbox and confirm your email, then sign in.', tone: 'info' })
 setMode('in')
@@ -188,12 +196,13 @@ value={password}
 onChange={(e) => setPassword(e.target.value)}
 />
 </label>
+<TurnstileWidget onToken={setCaptcha} onUnavailable={() => setCaptchaDown(true)} resetKey={captchaRound} />
 {message && (
 <p role="alert" className={`text-sm ${message.tone === 'error' ? 'text-red-400' : 'text-accent'}`}>
 {message.text}
 </p>
 )}
-<button type="submit" disabled={busy} className="btn-primary w-full">
+<button type="submit" disabled={busy || (!!TURNSTILE_SITE_KEY && !captcha && !captchaDown)} className="btn-primary w-full">
 {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
 {mode === 'in' ? 'Sign in' : 'Sign up'}
 </button>

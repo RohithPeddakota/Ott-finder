@@ -8,8 +8,8 @@ available: boolean
 modalOpen: boolean
 openModal: () => void
 closeModal: () => void
-signIn: (email: string, password: string) => Promise<string | null>
-signUp: (email: string, password: string) => Promise<string | null>
+signIn: (email: string, password: string, captchaToken?: string) => Promise<string | null>
+signUp: (email: string, password: string, captchaToken?: string) => Promise<string | null>
 signInWithGoogle: () => Promise<string | null>
 signInWithX: () => Promise<string | null>
 sendPhoneCode: (phone: string) => Promise<string | null>
@@ -41,14 +41,14 @@ data.subscription.unsubscribe()
 }
 }, [])
 /** Each returns an error message, or null on success. */
-const signIn = useCallback(async (email: string, password: string) => {
+const signIn = useCallback(async (email: string, password: string, captchaToken?: string) => {
 if (!supabase) return 'Accounts are not enabled on this deployment.'
-const { error } = await supabase.auth.signInWithPassword({ email, password })
+const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
 return error ? error.message : null
 }, [])
-const signUp = useCallback(async (email: string, password: string) => {
+const signUp = useCallback(async (email: string, password: string, captchaToken?: string) => {
 if (!supabase) return 'Accounts are not enabled on this deployment.'
-const { data, error } = await supabase.auth.signUp({ email, password })
+const { data, error } = await supabase.auth.signUp({ email, password, options: { captchaToken } })
 if (error) return error.message
 if (!data.session) return 'CONFIRM_EMAIL'
 return null
