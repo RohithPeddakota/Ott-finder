@@ -12,6 +12,7 @@ interface Props {
   name: string
   email: string | null | undefined
   glyph: string
+  image?: string | null
   gradient: string
   posters: string[]
   providers: string[]
@@ -46,14 +47,14 @@ function PosterWall({ posters, gradient }: { posters: string[]; gradient: string
   )
 }
 
-export function ProfileCover({ name, email, glyph, gradient, posters, providers, joined, stats, onEdit, onSignOut }: Props) {
+export function ProfileCover({ name, email, glyph, image, gradient, posters, providers, joined, stats, onEdit, onSignOut }: Props) {
   return (
     <section aria-label="Profile" className="relative isolate overflow-hidden rounded-3xl border border-line">
       <PosterWall posters={posters} gradient={gradient} />
       <div className="px-5 pb-5 pt-20 sm:px-8 sm:pb-7 sm:pt-28">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-          <div className={cn('grid h-28 w-28 shrink-0 place-items-center rounded-[2rem] bg-gradient-to-br text-6xl font-black text-white shadow-2xl ring-4 ring-bg sm:h-36 sm:w-36 sm:text-7xl', gradient)} aria-hidden>
-            {glyph}
+          <div className={cn('relative grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-[2rem] bg-gradient-to-br text-6xl font-black text-white shadow-2xl ring-4 ring-bg sm:h-36 sm:w-36 sm:text-7xl', gradient)} aria-hidden>
+            {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover object-top" /> : glyph}
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-4xl font-black leading-none tracking-tight sm:text-6xl">{name}</h1>

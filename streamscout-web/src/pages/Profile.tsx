@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
 import { ProfileCover } from '../components/ProfileCover'
-import { ProfileEditor } from '../components/ProfileEditor'
+import { ProfileEditor, type TitleAvatar } from '../components/ProfileEditor'
 import { ProfileHero } from '../components/ProfileHero'
 import { TasteStats } from '../components/TasteStats'
 import { TitleCard } from '../components/TitleCard'
@@ -23,14 +23,13 @@ const AVATARS = [
 'from-teal-500 to-emerald-300',
 ]
 const AVATAR_KEY = 'ss:avatar'
-const ICON_KEY = 'ss:avatar-icon'
-const ICONS = ['🎬', '🍿', '🎭', '🦸', '👽', '🚀', '🐉', '🧙', '🕵️', '🎮', '🐼', '🦊']
-function readIcon(): string {
+const IMAGE_KEY = 'ss:avatar-title'
+function readImage(): TitleAvatar | null {
 try {
-const v = localStorage.getItem(ICON_KEY) ?? ''
-return ICONS.includes(v) ? v : ''
+const v = JSON.parse(localStorage.getItem(IMAGE_KEY) ?? 'null') as TitleAvatar | null
+return v && typeof v.title === 'string' && /^https:\/\/image\.tmdb\.org\//.test(v.url) ? v : null
 } catch {
-return ''
+return null
 }
 }
 function readAvatar(): number {
@@ -80,7 +79,7 @@ const lib = useLibrary()
 const { toast } = useToast()
 const [tab, setTab] = useState<Tab>('overview')
 const [avatar, setAvatar] = useState<number>(readAvatar)
-const [icon, setIcon] = useState<string>(readIcon)
+const [image, setImage] = useState<TitleAvatar | null>(readImage)
 const [editing, setEditing] = useState(false)
 const [password, setPassword] = useState('')
 const [confirm, setConfirm] = useState('')
@@ -132,10 +131,11 @@ localStorage.setItem(AVATAR_KEY, String(n))
 /* storage unavailable */
 }
 }
-function pickIcon(v: string) {
-setIcon(v)
+function pickImage(v: TitleAvatar | null) {
+setImage(v)
 try {
-localStorage.setItem(ICON_KEY, v)
+if (v) localStorage.setItem(IMAGE_KEY, JSON.stringify(v))
+else localStorage.removeItem(IMAGE_KEY)
 } catch {
 /* storage unavailable */
 }
@@ -180,7 +180,8 @@ return (
 <ProfileCover
 name={display}
 email={user.email}
-glyph={icon || initial}
+glyph={initial}
+image={image?.url}
 gradient={AVATARS[avatar]}
 posters={[...favourites, ...watchlist, ...recent].map((i) => i.poster).filter((p): p is string => !!p).filter((p, n, arr) => arr.indexOf(p) === n).slice(0, 12)}
 providers={providers.map((p) => PROVIDER_LABEL[p] ?? p)}
@@ -233,7 +234,7 @@ return (
 <section className="card-surface p-5" aria-labelledby="acct-h">
 <div className="flex flex-wrap items-center justify-between gap-3">
 <h2 id="acct-h" className="text-lg font-bold">Account details</h2>
-<button type="button" onClick={() => setEditing(true)} className="btn-ghost !py-1.5"><Pencil className="h-4 w-4" aria-hidden /> Edit name, icon and colour</button>
+<button type="button" onClick={() => setEditing(true)} className="btn-ghost !py-1.5"><Pencil className="h-4 w-4" aria-hidden /> Edit name and picture</button>
 </div>
 <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
 <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Name</dt><dd className="mt-0.5 font-medium">{display}</dd></div>
@@ -277,7 +278,7 @@ Confirm new password
 )}
 </div>
 {editing && (
-<ProfileEditor gradients={AVATARS} icons={ICONS} avatar={avatar} icon={icon} savedName={savedName} fallbackName={display} onAvatar={pickAvatar} onIcon={pickIcon} onSaveName={saveName} onClose={() => setEditing(false)} />
+<ProfileEditor gradients={AVATARS} avatar={avatar} image={image} savedName={savedName} fallbackName={display} onAvatar={pickAvatar} onImage={pickImage} onSaveName={saveName} onClose={() => setEditing(false)} />
 )}
 </div>
 )
