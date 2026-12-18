@@ -5,3 +5,9 @@ export const SUPABASE_URL = 'https://syoolmcqxwagyinkfcmf.supabase.co'
 export const SUPABASE_ANON_KEY = 'sb_publishable_VDALyKzN_CXFw3n8TkKpXw_nlBRa57A'
 // Mobile (SMS code) sign-in needs an SMS provider in Supabase. Turn this on once one is set up.
 export const MOBILE_LOGIN = false
+
+// Amazon Associates (India). The store ID is public by design: it appears in every affiliate link.
+// Set AFFILIATE_ENABLED to false to remove all affiliate links and the disclosure line.
+export const AFFILIATE_ENABLED = true
+export const AMAZON_ASSOCIATE_TAG = 'streamscout74-21'
+export const PRIME_PLANS_URL = `https://www.amazon.in/prime?tag=${AMAZON_ASSOCIATE_TAG}`

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, ExternalLink, Globe2, Info, Play, SearchX, Tv2 } from 'lucide-react'
 import { useState } from 'react'
+import { AFFILIATE_ENABLED, PRIME_PLANS_URL } from '../config'
 import { useRegion } from '../context/RegionContext'
 import { api } from '../lib/api'
 import type { AvailabilityEntry, MediaType } from '../lib/types'
@@ -264,6 +265,15 @@ Our availability sources didn&apos;t respond. Please try again in a moment.
 <PlatformCard key={p.key} platform={p} title={title} region={region} lang={activeLang} />
 ))}
 </div>
+)}
+{AFFILIATE_ENABLED && region === 'IN' && platforms.some((p) => p.key === 'primevideo' && p.options.some((o) => o.type === 'stream')) && (
+<p className="rounded-xl border border-line bg-surface2/50 px-3 py-2 text-sm text-muted">
+Prime Video needs an Amazon Prime membership.{' '}
+<a href={PRIME_PLANS_URL} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-accent hover:underline">
+See Prime plans on Amazon.in
+</a>{' '}
+<span className="text-xs">(affiliate link: we may earn a commission at no cost to you)</span>
+</p>
 )}
 {safeHref(data.justwatch_link) && data.entries.length > 0 && (
 <a href={safeHref(data.justwatch_link)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
