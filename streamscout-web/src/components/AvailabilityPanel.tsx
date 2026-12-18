@@ -272,7 +272,7 @@ Prime Video needs an Amazon Prime membership.{' '}
 <a href={PRIME_PLANS_URL} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-accent hover:underline">
 See Prime plans on Amazon.in
 </a>{' '}
-<span className="text-xs">(affiliate link: we may earn a commission at no cost to you)</span>
+<span className="text-[11px] opacity-70">(affiliate link)</span>
 </p>
 )}
 {safeHref(data.justwatch_link) && data.entries.length > 0 && (
