@@ -1,6 +1,8 @@
-import { Bookmark, Check, Clock, Heart, Loader2, LogOut, ShieldCheck, User } from 'lucide-react'
+import { Bookmark, Clock, Compass, Download, Heart, Loader2, LogOut, Pencil, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Achievements } from '../components/Achievements'
+import { ProfileEditor } from '../components/ProfileEditor'
 import { ProfileHero } from '../components/ProfileHero'
 import { TasteStats } from '../components/TasteStats'
 import { TitleCard } from '../components/TitleCard'
@@ -57,7 +59,10 @@ See all
 </Link>
 </div>
 {items.length === 0 ? (
-<p className="card-surface p-5 text-sm text-muted">{empty}</p>
+<div className="card-surface flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+<p className="text-sm text-muted">{empty}</p>
+<Link to="/browse" className="btn-ghost shrink-0 !py-1.5"><Compass className="h-4 w-4" aria-hidden /> Browse titles</Link>
+</div>
 ) : (
 <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 pt-1 sm:-mx-6 sm:scroll-px-6 sm:px-6">
 {items.slice(0, 12).map((i, n) => (
@@ -75,8 +80,7 @@ const { toast } = useToast()
 const [tab, setTab] = useState<Tab>('overview')
 const [avatar, setAvatar] = useState<number>(readAvatar)
 const [icon, setIcon] = useState<string>(readIcon)
-const [name, setName] = useState<string | null>(null)
-const [nameBusy, setNameBusy] = useState(false)
+const [editing, setEditing] = useState(false)
 const [password, setPassword] = useState('')
 const [confirm, setConfirm] = useState('')
 const [pwBusy, setPwBusy] = useState(false)
@@ -104,7 +108,6 @@ Sign in
 )
 }
 const savedName = typeof user.user_metadata?.full_name === 'string' ? (user.user_metadata.full_name as string) : ''
-const nameValue = name ?? savedName
 const display = savedName || user.email?.split('@')[0] || 'You'
 const initial = display.trim().charAt(0).toUpperCase() || '?'
 const providers = (user.app_metadata?.providers as string[] | undefined) ?? [user.app_metadata?.provider ?? 'email']
@@ -136,13 +139,20 @@ localStorage.setItem(ICON_KEY, v)
 function removeItem(i: LibraryItem) {
 void lib.remove(i.kind, i.media_type, i.id)
 }
-async function saveName(e: FormEvent) {
-e.preventDefault()
-setNameBusy(true)
-const error = await updateName(nameValue.trim())
-setNameBusy(false)
-if (error) toast(error, 'error')
-else toast('Profile updated')
+async function saveName(value: string): Promise<string | null> {
+const error = await updateName(value)
+if (!error) toast('Profile updated')
+return error
+}
+function exportList() {
+const data = { exported_at: new Date().toISOString(), my_list: watchlist, favourites, recently_viewed: recent }
+const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+const a = document.createElement('a')
+a.href = url
+a.download = 'streamscout-my-list.json'
+a.click()
+URL.revokeObjectURL(url)
+toast('List exported')
 }
 async function savePassword(e: FormEvent) {
 e.preventDefault()
@@ -180,9 +190,14 @@ return (
 {joined && <span className="chip !cursor-default">Member since {joined}</span>}
 </div>
 </div>
-<button type="button" onClick={() => void signOut()} className="btn-ghost shrink-0">
+<div className="flex shrink-0 flex-wrap justify-center gap-2">
+<button type="button" onClick={() => setEditing(true)} className="btn-primary">
+<Pencil className="h-4 w-4" aria-hidden /> Edit profile
+</button>
+<button type="button" onClick={() => void signOut()} className="btn-ghost">
 <LogOut className="h-4 w-4" aria-hidden /> Sign out
 </button>
+</div>
 </div>
 <div className="relative mt-6 grid grid-cols-3 gap-3">
 {stats.map((s) => {
@@ -197,7 +212,7 @@ return (
 })}
 </div>
 </section>
-<div className="mt-6 flex gap-2 overflow-x-auto" role="tablist" aria-label="Profile sections">
+<div className="glass-bar sticky top-16 z-30 -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 py-2 sm:mx-0 sm:rounded-full sm:px-3" role="tablist" aria-label="Profile sections">
 {TABS.map((t) => {
 const Icon = t.icon
 return (
@@ -210,6 +225,18 @@ return (
 <div key={tab} className="mt-6 animate-page">
 {tab === 'overview' && (
 <div className="space-y-8">
+{watchlist.length + favourites.length + recent.length === 0 && (
+<section className="card-surface p-6 text-center sm:p-8" aria-label="Get started">
+<h2 className="text-xl font-extrabold">Welcome to StreamScout</h2>
+<p className="mx-auto mt-1 max-w-md text-sm text-muted">Your profile fills up as you explore. Start with any of these:</p>
+<ol className="mx-auto mt-4 grid max-w-xl gap-3 text-left text-sm sm:grid-cols-3">
+<li className="rounded-2xl border border-line bg-surface2/60 p-3"><span className="font-semibold">1. Browse</span><br /><span className="text-muted">Filter by language, genre or the OTT you use.</span></li>
+<li className="rounded-2xl border border-line bg-surface2/60 p-3"><span className="font-semibold">2. Save</span><br /><span className="text-muted">Add titles to My list or tap the heart.</span></li>
+<li className="rounded-2xl border border-line bg-surface2/60 p-3"><span className="font-semibold">3. Watch</span><br /><span className="text-muted">See exactly where each title streams in India.</span></li>
+</ol>
+<Link to="/browse" className="btn-primary mt-5"><Compass className="h-4 w-4" aria-hidden /> Start browsing</Link>
+</section>
+)}
 {watchlist.length > 0 ? (
 <>
 <ProfileHero item={watchlist[0]} onRemove={() => removeItem(watchlist[0])} />
@@ -219,48 +246,29 @@ return (
 <Shelf title="My list" items={watchlist} empty="Save titles you want to watch later and they will show up here." />
 )}
 <TasteStats items={[...favourites, ...watchlist, ...recent]} />
+<Achievements watchlist={watchlist} favourites={favourites} recent={recent} />
 <Shelf title="Favourites" items={favourites} empty="Tap the heart on any title to add it to your favourites." onRemove={removeItem} />
 <Shelf title="Recently viewed" items={recent} empty="Titles you open will appear here." onRemove={removeItem} />
 </div>
 )}
 {tab === 'account' && (
 <div className="space-y-6">
-<section className="card-surface p-5" aria-labelledby="icon-h">
-<h2 id="icon-h" className="text-lg font-bold">Profile icon</h2>
-<p className="mt-1 text-sm text-muted">Choose an icon, or keep your initial. Saved on this device.</p>
-<div className="mt-4 flex flex-wrap gap-3">
-<button type="button" onClick={() => pickIcon('')} aria-label="Use my initial" aria-pressed={icon === ''} className={cn('grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br text-xl font-extrabold text-white transition duration-300 hover:scale-110 active:scale-95', AVATARS[avatar], icon === '' && 'ring-2 ring-white ring-offset-2 ring-offset-bg')}>
-{initial}
-</button>
-{ICONS.map((e) => (
-<button key={e} type="button" onClick={() => pickIcon(e)} aria-label={`Icon ${e}`} aria-pressed={icon === e} className={cn('grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br text-2xl transition duration-300 hover:scale-110 active:scale-95', AVATARS[avatar], icon === e && 'ring-2 ring-white ring-offset-2 ring-offset-bg')}>
-{e}
-</button>
-))}
+<section className="card-surface p-5" aria-labelledby="acct-h">
+<div className="flex flex-wrap items-center justify-between gap-3">
+<h2 id="acct-h" className="text-lg font-bold">Account details</h2>
+<button type="button" onClick={() => setEditing(true)} className="btn-ghost !py-1.5"><Pencil className="h-4 w-4" aria-hidden /> Edit name, icon and colour</button>
 </div>
+<dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+<div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Name</dt><dd className="mt-0.5 font-medium">{display}</dd></div>
+<div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Email</dt><dd className="mt-0.5 break-all font-medium">{user.email ?? 'Not set'}</dd></div>
+<div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Sign-in method</dt><dd className="mt-0.5 font-medium">{providers.map((p) => PROVIDER_LABEL[p] ?? p).join(', ')}</dd></div>
+<div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Member since</dt><dd className="mt-0.5 font-medium">{joined ?? 'Unknown'}</dd></div>
+</dl>
 </section>
-<section className="card-surface p-5" aria-labelledby="avatar-h">
-<h2 id="avatar-h" className="text-lg font-bold">Profile colour</h2>
-<p className="mt-1 text-sm text-muted">Pick the colour of your profile icon. Saved on this device.</p>
-<div className="mt-4 flex flex-wrap gap-3">
-{AVATARS.map((g, n) => (
-<button key={g} type="button" onClick={() => pickAvatar(n)} aria-label={`Colour ${n + 1}`} aria-pressed={avatar === n} className={cn('grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br text-white transition duration-300 hover:scale-110 active:scale-95', g, avatar === n && 'ring-2 ring-white ring-offset-2 ring-offset-bg')}>
-{avatar === n && <Check className="h-5 w-5" aria-hidden />}
-</button>
-))}
-</div>
-</section>
-<section className="card-surface p-5" aria-labelledby="name-h">
-<h2 id="name-h" className="text-lg font-bold">Display name</h2>
-<form onSubmit={saveName} className="mt-4 flex flex-wrap items-end gap-3">
-<label className="block min-w-0 flex-1 text-sm font-medium">
-Name
-<input className="input mt-1" value={nameValue} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" />
-</label>
-<button type="submit" disabled={nameBusy || nameValue.trim() === savedName} className="btn-primary">
-{nameBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Save
-</button>
-</form>
+<section className="card-surface p-5" aria-labelledby="export-h">
+<h2 id="export-h" className="text-lg font-bold">Your data</h2>
+<p className="mt-1 text-sm text-muted">Download your list, favourites and recently viewed titles as a JSON file.</p>
+<button type="button" onClick={exportList} className="btn-ghost mt-4"><Download className="h-4 w-4" aria-hidden /> Export my list</button>
 </section>
 </div>
 )}
@@ -291,6 +299,9 @@ Confirm new password
 </section>
 )}
 </div>
+{editing && (
+<ProfileEditor gradients={AVATARS} icons={ICONS} avatar={avatar} icon={icon} savedName={savedName} fallbackName={display} onAvatar={pickAvatar} onIcon={pickIcon} onSaveName={saveName} onClose={() => setEditing(false)} />
+)}
 </div>
 )
 }
