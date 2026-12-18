@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 interface RecognitionResult {
   isFinal: boolean
@@ -25,6 +25,40 @@ export const VOICE_LANGS = [
 ] as const
 
 const KEY = 'ss:voice-lang'
+const EVENT = 'ss:voice-lang-change'
+
+function readLang(): string {
+  try {
+    const v = localStorage.getItem(KEY)
+    return VOICE_LANGS.some((l) => l.code === v) ? (v as string) : VOICE_LANGS[0].code
+  } catch {
+    return VOICE_LANGS[0].code
+  }
+}
+
+// Shared by the search bar and the Settings tab, so a change in one shows up in the other straight away.
+export function setVoiceLang(code: string) {
+  try {
+    localStorage.setItem(KEY, code)
+  } catch {
+    /* storage unavailable */
+  }
+  window.dispatchEvent(new Event(EVENT))
+}
+
+function subscribe(cb: () => void) {
+  window.addEventListener(EVENT, cb)
+  window.addEventListener('storage', cb)
+  return () => {
+    window.removeEventListener(EVENT, cb)
+    window.removeEventListener('storage', cb)
+  }
+}
+
+export function useVoiceLang() {
+  const code = useSyncExternalStore(subscribe, readLang, () => VOICE_LANGS[0].code)
+  return { lang: VOICE_LANGS.find((l) => l.code === code) ?? VOICE_LANGS[0], setLang: setVoiceLang }
+}
 
 function ctor(): RecognitionCtor | null {
   if (typeof window === 'undefined') return null
@@ -45,14 +79,7 @@ export function useVoiceSearch(onText: (text: string, final: boolean) => void) {
   const supported = ctor() !== null
   const [listening, setListening] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [langIndex, setLangIndex] = useState(() => {
-    try {
-      const i = VOICE_LANGS.findIndex((l) => l.code === localStorage.getItem(KEY))
-      return i >= 0 ? i : 0
-    } catch {
-      return 0
-    }
-  })
+  const { lang, setLang } = useVoiceLang()
   const recRef = useRef<Recognition | null>(null)
   const onTextRef = useRef(onText)
   onTextRef.current = onText
@@ -60,16 +87,9 @@ export function useVoiceSearch(onText: (text: string, final: boolean) => void) {
   useEffect(() => () => recRef.current?.abort(), [])
 
   const cycleLang = useCallback(() => {
-    setLangIndex((i) => {
-      const next = (i + 1) % VOICE_LANGS.length
-      try {
-        localStorage.setItem(KEY, VOICE_LANGS[next].code)
-      } catch {
-        /* storage unavailable */
-      }
-      return next
-    })
-  }, [])
+    const i = VOICE_LANGS.findIndex((l) => l.code === lang.code)
+    setLang(VOICE_LANGS[(i + 1) % VOICE_LANGS.length].code)
+  }, [lang.code, setLang])
 
   const toggle = useCallback(() => {
     const C = ctor()
@@ -80,7 +100,7 @@ export function useVoiceSearch(onText: (text: string, final: boolean) => void) {
     }
     setMessage(null)
     const rec = new C()
-    rec.lang = VOICE_LANGS[langIndex].code
+    rec.lang = lang.code
     rec.interimResults = true
     rec.maxAlternatives = 1
     rec.continuous = false
@@ -103,7 +123,7 @@ export function useVoiceSearch(onText: (text: string, final: boolean) => void) {
       recRef.current = null
       setMessage("Voice search didn't start. Try again.")
     }
-  }, [langIndex])
+  }, [lang.code])
 
-  return { supported, listening, message, toggle, lang: VOICE_LANGS[langIndex], cycleLang }
+  return { supported, listening, message, toggle, lang, cycleLang }
 }

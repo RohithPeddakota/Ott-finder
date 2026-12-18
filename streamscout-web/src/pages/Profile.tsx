@@ -1,7 +1,8 @@
-import { Bookmark, Compass, Download, Loader2, Pencil, ShieldCheck, User } from 'lucide-react'
+import { Bookmark, Compass, Download, Loader2, Mic, Pencil, Settings, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
+import { VOICE_LANGS, useVoiceLang } from '../hooks/useVoiceSearch'
 import { ProfileCover } from '../components/ProfileCover'
 import { ProfileEditor, type TitleAvatar } from '../components/ProfileEditor'
 import { ProfileHero } from '../components/ProfileHero'
@@ -40,10 +41,11 @@ return Number.isInteger(n) && n >= 0 && n < AVATARS.length ? n : 0
 return 0
 }
 }
-type Tab = 'overview' | 'account' | 'security'
+type Tab = 'overview' | 'account' | 'settings' | 'security'
 const TABS: Array<{ id: Tab; label: string; icon: typeof User }> = [
 { id: 'overview', label: 'Overview', icon: Bookmark },
 { id: 'account', label: 'Account', icon: User },
+{ id: 'settings', label: 'Settings', icon: Settings },
 { id: 'security', label: 'Security', icon: ShieldCheck },
 ]
 function Shelf({ title, items, empty, onRemove }: { title: string; items: LibraryItem[]; empty: string; onRemove?: (i: LibraryItem) => void }) {
@@ -250,6 +252,7 @@ return (
 </section>
 </div>
 )}
+{tab === 'settings' && <VoiceSettings />}
 {tab === 'security' && (
 <section className="card-surface p-5" aria-labelledby="password-h">
 <h2 id="password-h" className="text-lg font-bold">{providers.includes('email') ? 'Change password' : 'Set a password'}</h2>
@@ -281,5 +284,39 @@ Confirm new password
 <ProfileEditor gradients={AVATARS} avatar={avatar} image={image} savedName={savedName} fallbackName={display} onAvatar={pickAvatar} onImage={pickImage} onSaveName={saveName} onClose={() => setEditing(false)} />
 )}
 </div>
+)
+}
+
+function VoiceSettings() {
+const { lang, setLang } = useVoiceLang()
+const { toast } = useToast()
+const supported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)
+return (
+<section className="card-surface p-5" aria-labelledby="voice-h">
+<h2 id="voice-h" className="flex items-center gap-2 text-lg font-bold"><Mic className="h-5 w-5 text-accent" aria-hidden /> Voice search language</h2>
+<p className="mt-1 text-sm text-muted">The language the microphone in the search bar listens for. Saved on this device.</p>
+<div role="radiogroup" aria-label="Voice search language" className="mt-4 grid gap-2 sm:grid-cols-3">
+{VOICE_LANGS.map((l) => {
+const on = l.code === lang.code
+return (
+<button
+key={l.code}
+type="button"
+role="radio"
+aria-checked={on}
+onClick={() => {
+setLang(l.code)
+toast(`Voice search set to ${l.label}`)
+}}
+className={`rounded-2xl border p-3 text-left transition duration-300 ${on ? 'border-accent bg-accent/10' : 'border-line bg-surface2/60 hover:border-accent/50'}`}
+>
+<span className="block text-xl font-bold">{l.short}</span>
+<span className="text-sm text-muted">{l.label}</span>
+</button>
+)
+})}
+</div>
+{!supported && <p className="mt-3 text-sm text-muted">This browser can't do voice search. Try Chrome or Edge to use the microphone.</p>}
+</section>
 )
 }
