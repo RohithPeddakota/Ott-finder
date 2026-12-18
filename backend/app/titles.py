@@ -74,7 +74,14 @@ class TitleService:
             if r.get("media_type") in ("movie", "tv") and key not in seen:
                 seen.add(key)
                 unique.append(r)
-        cards = [c for c in (self.catalog.to_card(r, genre_map) for r in unique) if c]
+        cards = []
+        for r in unique:
+            try:
+                card = self.catalog.to_card(r, genre_map)
+            except (KeyError, TypeError, ValueError):
+                continue  # skip a malformed credit rather than failing the whole page
+            if card:
+                cards.append(card)
         by_votes = sorted(cards, key=lambda c: (c.tmdb_votes, c.popularity), reverse=True)
         known_for = [c for c in by_votes if c.poster][:12]
         filmography = sorted(cards, key=lambda c: c.release_date or "9999", reverse=True)[:80]

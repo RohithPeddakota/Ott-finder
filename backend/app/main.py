@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Literal
@@ -91,10 +92,16 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         )
 
     @app.exception_handler(Exception)
-    async def unhandled(_: Request, __: Exception) -> JSONResponse:
+    async def unhandled(request: Request, exc: Exception) -> JSONResponse:
+        logging.getLogger("streamscout").error("Unhandled error on %s", request.url.path, exc_info=exc)
+        headers: dict[str, str] = {}
+        origin = request.headers.get("origin")
+        if origin and origin in settings.cors_list:  # errors raised outside CORSMiddleware must still be readable by the browser
+            headers = {"access-control-allow-origin": origin, "vary": "Origin"}
         return JSONResponse(
             status_code=500,
             content={"error": {"code": "internal_error", "message": "Something went wrong on our side.", "provider": None}},
+            headers=headers,
         )
 
     def region_of(svc: Services, region: str | None) -> str:
