@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Flame, Loader2, Search, TrendingUp, X } from 'lucide-react'
+import { Flame, Loader2, Mic, Search, TrendingUp, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useRegion } from '../context/RegionContext'
 import { useDebounce } from '../hooks/useDebounce'
+import { useVoiceSearch } from '../hooks/useVoiceSearch'
 import { logSearch, useTrendingSearches } from '../hooks/useTrendingSearches'
 import { api } from '../lib/api'
 import { cn, titlePath } from '../lib/utils'
@@ -25,6 +26,11 @@ const inputRef = useRef<HTMLInputElement>(null)
 const [value, setValue] = useState('')
 const [open, setOpen] = useState(false)
 const [active, setActive] = useState(-1)
+const voice = useVoiceSearch((text) => {
+setValue(text)
+setActive(-1)
+setOpen(true)
+})
 const q = useDebounce(value.trim(), 250)
 const typed = q.length >= 2
 const suggestions = useQuery({
@@ -143,13 +149,35 @@ aria-label="Clear search"
 <X className="h-3.5 w-3.5" aria-hidden />
 </button>
 )}
+{voice.supported && (
+<>
+<button type="button" onClick={voice.cycleLang} className="hidden h-6 shrink-0 rounded-full px-1.5 text-[11px] font-bold text-muted transition hover:text-fg sm:block" aria-label={`Voice language: ${voice.lang.label}. Tap to change.`} title={`Voice language: ${voice.lang.label}`}>
+{voice.lang.short}
+</button>
+<button
+type="button"
+onClick={voice.toggle}
+aria-pressed={voice.listening}
+aria-label={voice.listening ? 'Stop voice search' : `Search by voice in ${voice.lang.label}`}
+className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-full transition active:scale-90', voice.listening ? 'animate-pulse bg-red-500 text-white' : 'bg-surface2 text-muted hover:text-fg')}
+>
+<Mic className="h-4 w-4" aria-hidden />
+</button>
+</>
+)}
 {large && (
 <button type="button" onClick={submit} className="btn-primary -mr-2 hidden sm:inline-flex">
 Search
 </button>
 )}
 </div>
-{open && (
+<p className="sr-only" role="status" aria-live="polite">{voice.listening ? 'Listening' : ''}</p>
+{(voice.listening || voice.message) && (
+<p role={voice.message ? 'alert' : undefined} className="absolute left-0 right-0 top-full z-50 mt-2 rounded-2xl glass px-4 py-2 text-sm">
+{voice.listening ? `Listening in ${voice.lang.label}… speak now.` : voice.message}
+</p>
+)}
+{open && !voice.listening && !voice.message && (
 <div id={listId} role="listbox" className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[70vh] animate-pop overflow-y-auto rounded-2xl glass p-2 [backdrop-filter:blur(26px)_saturate(180%)]">
 {!typed && (
 <p className="flex items-center gap-1.5 px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">
