@@ -294,8 +294,8 @@ const supported = typeof window !== 'undefined' && ('SpeechRecognition' in windo
 return (
 <section className="card-surface p-5" aria-labelledby="voice-h">
 <h2 id="voice-h" className="flex items-center gap-2 text-lg font-bold"><Mic className="h-5 w-5 text-accent" aria-hidden /> Voice search language</h2>
-<p className="mt-1 text-sm text-muted">The language the microphone in the search bar listens for. Saved on this device.</p>
-<div role="radiogroup" aria-label="Voice search language" className="mt-4 grid gap-2 sm:grid-cols-3">
+<p className="mt-1 text-sm text-muted">The language the microphone in the search bar listens for. Saved on this device. Odia, Assamese and some other Indian languages aren't supported by browsers yet.</p>
+<div role="radiogroup" aria-label="Voice search language" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
 {VOICE_LANGS.map((l) => {
 const on = l.code === lang.code
 return (
@@ -310,8 +310,8 @@ toast(`Voice search set to ${l.label}`)
 }}
 className={`rounded-2xl border p-3 text-left transition duration-300 ${on ? 'border-accent bg-accent/10' : 'border-line bg-surface2/60 hover:border-accent/50'}`}
 >
-<span className="block text-xl font-bold">{l.short}</span>
-<span className="text-sm text-muted">{l.label}</span>
+<span className="block text-lg font-bold leading-snug">{l.native}</span>
+<span className="text-xs text-muted">{l.label}</span>
 </button>
 )
 })}

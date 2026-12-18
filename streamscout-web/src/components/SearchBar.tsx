@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { useNavigate } from 'react-router-dom'
 import { useRegion } from '../context/RegionContext'
 import { useDebounce } from '../hooks/useDebounce'
-import { useVoiceSearch } from '../hooks/useVoiceSearch'
+import { VOICE_LANGS, useVoiceSearch } from '../hooks/useVoiceSearch'
 import { logSearch, useTrendingSearches } from '../hooks/useTrendingSearches'
 import { api } from '../lib/api'
 import { cn, titlePath } from '../lib/utils'
@@ -151,9 +151,18 @@ aria-label="Clear search"
 )}
 {voice.supported && (
 <>
-<button type="button" onClick={voice.cycleLang} className="hidden h-6 shrink-0 rounded-full px-1.5 text-[11px] font-bold text-muted transition hover:text-fg sm:block" aria-label={`Voice language: ${voice.lang.label}. Tap to change.`} title={`Voice language: ${voice.lang.label}`}>
-{voice.lang.short}
-</button>
+<select
+value={voice.lang.code}
+onChange={(e) => voice.setLang(e.target.value)}
+aria-label="Voice search language"
+className="hidden h-7 max-w-[5.5rem] shrink-0 cursor-pointer rounded-full bg-transparent px-1 text-[11px] font-semibold text-muted outline-none transition hover:text-fg focus-visible:ring-2 focus-visible:ring-accent sm:block"
+>
+{VOICE_LANGS.map((l) => (
+<option key={l.code} value={l.code} className="bg-surface text-fg">
+{l.native}
+</option>
+))}
+</select>
 <button
 type="button"
 onClick={voice.toggle}

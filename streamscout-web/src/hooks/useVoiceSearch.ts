@@ -18,10 +18,19 @@ interface Recognition {
 }
 type RecognitionCtor = new () => Recognition
 
+// Indian languages that browser speech recognition (Chrome and Edge) supports.
 export const VOICE_LANGS = [
-  { code: 'en-IN', short: 'EN', label: 'English (India)' },
-  { code: 'te-IN', short: 'తె', label: 'Telugu' },
-  { code: 'hi-IN', short: 'हि', label: 'Hindi' },
+  { code: 'en-IN', short: 'EN', native: 'English', label: 'English (India)' },
+  { code: 'hi-IN', short: 'हि', native: 'हिन्दी', label: 'Hindi' },
+  { code: 'te-IN', short: 'తె', native: 'తెలుగు', label: 'Telugu' },
+  { code: 'ta-IN', short: 'த', native: 'தமிழ்', label: 'Tamil' },
+  { code: 'kn-IN', short: 'ಕ', native: 'ಕನ್ನಡ', label: 'Kannada' },
+  { code: 'ml-IN', short: 'മ', native: 'മലയാളം', label: 'Malayalam' },
+  { code: 'mr-IN', short: 'म', native: 'मराठी', label: 'Marathi' },
+  { code: 'bn-IN', short: 'বা', native: 'বাংলা', label: 'Bengali' },
+  { code: 'gu-IN', short: 'ગુ', native: 'ગુજરાતી', label: 'Gujarati' },
+  { code: 'pa-Guru-IN', short: 'ਪੰ', native: 'ਪੰਜਾਬੀ', label: 'Punjabi' },
+  { code: 'ur-IN', short: 'اردو', native: 'اردو', label: 'Urdu' },
 ] as const
 
 const KEY = 'ss:voice-lang'
@@ -86,11 +95,6 @@ export function useVoiceSearch(onText: (text: string, final: boolean) => void) {
 
   useEffect(() => () => recRef.current?.abort(), [])
 
-  const cycleLang = useCallback(() => {
-    const i = VOICE_LANGS.findIndex((l) => l.code === lang.code)
-    setLang(VOICE_LANGS[(i + 1) % VOICE_LANGS.length].code)
-  }, [lang.code, setLang])
-
   const toggle = useCallback(() => {
     const C = ctor()
     if (!C) return
@@ -125,5 +129,5 @@ export function useVoiceSearch(onText: (text: string, final: boolean) => void) {
     }
   }, [lang.code])
 
-  return { supported, listening, message, toggle, lang, cycleLang }
+  return { supported, listening, message, toggle, lang, setLang }
 }
