@@ -56,7 +56,7 @@ export function TurnstileWidget({ onToken, onUnavailable, resetKey }: Props) {
         api = t
         id = t.render(box.current, {
           sitekey: TURNSTILE_SITE_KEY,
-          appearance: 'interaction-only',
+          appearance: 'always',
           theme: 'auto',
           callback: (token: string) => cb.current.onToken(token),
           'expired-callback': () => cb.current.onToken(null),
