@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Smartphone, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { MOBILE_LOGIN, TURNSTILE_SITE_KEY } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -11,6 +12,7 @@ const [mode, setMode] = useState<'in' | 'up'>('in')
 const [email, setEmail] = useState('')
 const [password, setPassword] = useState('')
 const [busy, setBusy] = useState(false)
+const [agreed, setAgreed] = useState(false)
 const [captcha, setCaptcha] = useState<string | null>(null)
 const [captchaDown, setCaptchaDown] = useState(false)
 const [captchaRound, setCaptchaRound] = useState(0)
@@ -30,6 +32,7 @@ if (modalOpen) setMessage(null)
 }, [modalOpen, mode])
 useEffect(() => {
 if (!modalOpen) {
+setAgreed(false)
 setPhoneMode(false)
 setCodeSent(false)
 setCode('')
@@ -38,6 +41,7 @@ setCode('')
 if (!modalOpen) return null
 async function submit(e: FormEvent) {
 e.preventDefault()
+if (!agreed) return setMessage({ text: 'Please accept the Terms of use and Privacy policy to continue.', tone: 'error' })
 setBusy(true)
 setMessage(null)
 const token = captcha ?? undefined
@@ -64,6 +68,7 @@ return /^\+\d{8,15}$/.test(n) ? n : null
 }
 async function sendCode(e: FormEvent) {
 e.preventDefault()
+if (!agreed) return setMessage({ text: 'Please accept the Terms of use and Privacy policy to continue.', tone: 'error' })
 const phone = fullNumber()
 if (!phone) return setMessage({ text: 'Enter a valid mobile number, for example 98765 43210.', tone: 'error' })
 setBusy(true)
@@ -89,6 +94,7 @@ setCodeSent(false)
 closeModal()
 }
 async function social(provider: 'google' | 'x') {
+if (!agreed) return setMessage({ text: 'Please accept the Terms of use and Privacy policy to continue.', tone: 'error' })
 setBusy(true)
 setMessage(null)
 const result = provider === 'google' ? await signInWithGoogle() : await signInWithX()
@@ -138,12 +144,25 @@ Mobile number
 <input className="input mt-1 tracking-[.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
 </label>
 )}
+<label className="flex items-start gap-2 text-xs leading-relaxed text-muted">
+<input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+<span>
+I agree to the{' '}
+<Link to="/terms" target="_blank" className="font-semibold text-accent hover:underline">
+Terms of use
+</Link>{' '}
+and the{' '}
+<Link to="/privacy" target="_blank" className="font-semibold text-accent hover:underline">
+Privacy policy
+</Link>
+</span>
+</label>
 {message && (
 <p role="alert" className={`text-sm ${message.tone === 'error' ? 'text-red-400' : 'text-accent'}`}>
 {message.text}
 </p>
 )}
-<button type="submit" disabled={busy || (codeSent && code.length < 6)} className="btn-primary w-full">
+<button type="submit" disabled={busy || !agreed || (codeSent && code.length < 6)} className="btn-primary w-full">
 {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
 {codeSent ? 'Verify and sign in' : 'Send code'}
 </button>
@@ -156,7 +175,20 @@ Use a different number
 ) : (
 <form onSubmit={submit} className="mt-4 space-y-3">
 <p className="text-sm text-muted">Sync your watchlist, favourites and recently viewed across devices, and rate titles.</p>
-<button type="button" onClick={() => void social('google')} disabled={busy} className="btn-ghost w-full">
+<label className="flex items-start gap-2 text-xs leading-relaxed text-muted">
+<input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+<span>
+I agree to the{' '}
+<Link to="/terms" target="_blank" className="font-semibold text-accent hover:underline">
+Terms of use
+</Link>{' '}
+and the{' '}
+<Link to="/privacy" target="_blank" className="font-semibold text-accent hover:underline">
+Privacy policy
+</Link>
+</span>
+</label>
+<button type="button" onClick={() => void social('google')} disabled={busy || !agreed} className="btn-ghost w-full">
 <svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden>
 <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
 <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z" />
@@ -165,7 +197,7 @@ Use a different number
 </svg>
 Continue with Google
 </button>
-<button type="button" onClick={() => void social('x')} disabled={busy} className="btn-ghost w-full">
+<button type="button" onClick={() => void social('x')} disabled={busy || !agreed} className="btn-ghost w-full">
 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
 </svg>
@@ -202,7 +234,7 @@ onChange={(e) => setPassword(e.target.value)}
 {message.text}
 </p>
 )}
-<button type="submit" disabled={busy || (!!TURNSTILE_SITE_KEY && !captcha && !captchaDown)} className="btn-primary w-full">
+<button type="submit" disabled={busy || !agreed || (!!TURNSTILE_SITE_KEY && !captcha && !captchaDown)} className="btn-primary w-full">
 {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
 {mode === 'in' ? 'Sign in' : 'Sign up'}
 </button>

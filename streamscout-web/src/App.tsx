@@ -13,6 +13,7 @@ import LiveTV from './pages/LiveTV'
 import PersonPage from './pages/Person'
 import NotFound from './pages/NotFound'
 import Privacy from './pages/Privacy'
+import Terms from './pages/Terms'
 import Profile from './pages/Profile'
 import TitleDetailPage from './pages/TitleDetail'
 function ScrollToTop() {
@@ -38,6 +39,7 @@ return (
 {LIVE_TV_ENABLED && <Route path="/live" element={<LiveTV />} />}
 <Route path="/profile" element={<Profile />} />
 <Route path="/privacy" element={<Privacy />} />
+<Route path="/terms" element={<Terms />} />
 <Route path="/title/:type/:id" element={<TitleDetailPage />} />
 <Route path="/person/:id" element={<PersonPage />} />
 <Route path="*" element={<NotFound />} />
