@@ -23,4 +23,4 @@ export const LIVE_TV_ENABLED = false
 // When true, visitors must sign in to see the Where to watch section. Set to false to show it to everyone.
 export const REQUIRE_LOGIN_FOR_AVAILABILITY = true
 // When true, signed-out visitors see only a sign-in page (except Terms and Privacy). Set to false to open the site to everyone.
-export const REQUIRE_LOGIN_TO_ENTER = true
+export const REQUIRE_LOGIN_TO_ENTER = false
