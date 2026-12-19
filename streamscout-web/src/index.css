@@ -87,7 +87,7 @@ html[data-motion='off'] *, html[data-motion='off'] *::before, html[data-motion='
 .logo-play { animation: logo-arrow .5s ease-out .45s both; transition: transform .25s ease; }
 a:hover > .logo-tile { transform: rotate(-6deg) scale(1.06); }
 a:hover .logo-play { transform: translateX(1.5px); }
-@media (prefers-reduced-motion: reduce) { .logo-tile, .logo-play { animation: none; } }
+
 
 /* Splash intro: logo tile pops with a ring, the name types in, a line sweeps, then it fades out. */
 .splash { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem; background: rgb(var(--c-bg)); transition: opacity .5s ease; cursor: pointer; }

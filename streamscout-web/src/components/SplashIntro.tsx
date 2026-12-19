@@ -7,14 +7,13 @@ function shouldPlay(): boolean {
   try {
     if (sessionStorage.getItem(KEY) === '1') return false
     if (localStorage.getItem('ss:motion') === 'off') return false
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
     return true
   } catch {
     return false
   }
 }
 
-// A short logo animation when the site opens. Plays once per visit and is skipped when animations are off.
+// A short logo animation when the site opens. Plays once per visit and is skipped when the site's animation toggle is off. It deliberately does not follow the device's reduced-motion setting, so it still plays on phones with animations removed.
 export function SplashIntro() {
   const [phase, setPhase] = useState<'play' | 'out' | 'done'>(() => (shouldPlay() ? 'play' : 'done'))
   useEffect(() => {
