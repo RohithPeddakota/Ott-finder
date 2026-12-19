@@ -4,6 +4,7 @@ import { AuthModal } from './components/AuthModal'
 import { LIVE_TV_ENABLED, REQUIRE_LOGIN_TO_ENTER } from './config'
 import { useAuth } from './context/AuthContext'
 import Welcome from './pages/Welcome'
+import { SplashIntro } from './components/SplashIntro'
 import { CookieNotice } from './components/CookieNotice'
 import { Footer } from './components/Footer'
 import { Navbar } from './components/Navbar'
@@ -33,6 +34,7 @@ const publicPage = pathname === '/privacy' || pathname === '/terms'
 if (REQUIRE_LOGIN_TO_ENTER && available && !user && !publicPage) {
 return (
 <>
+<SplashIntro />
 <Welcome />
 <CookieNotice />
 <AuthModal />
@@ -41,6 +43,7 @@ return (
 }
 return (
 <div className="flex min-h-screen flex-col pb-16 md:pb-0">
+<SplashIntro />
 <Navbar />
 <ScrollToTop />
 <main className="flex-1">
