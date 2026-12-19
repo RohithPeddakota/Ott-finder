@@ -103,3 +103,10 @@ a:hover .logo-play { transform: translateX(1.5px); }
 @keyframes splash-ring { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes splash-letter { to { opacity: 1; transform: translateY(0); } }
 @keyframes splash-line { 0% { width: 0; } 100% { width: 7.5rem; } }
+
+/* Welcome page poster wall: each column drifts slowly; stops when animations are off. */
+.wall-col { will-change: transform; animation: wall-scroll linear infinite; }
+.wall-up { animation-direction: reverse; }
+@keyframes wall-scroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+html[data-motion='off'] .wall-col { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .wall-col { animation: none; } }

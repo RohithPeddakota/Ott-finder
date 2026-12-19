@@ -1,13 +1,15 @@
 import { Loader2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../components/Logo'
+import { PosterBackdrop } from '../components/PosterBackdrop'
 import { useAuth } from '../context/AuthContext'
 
 // Shown instead of the site when REQUIRE_LOGIN_TO_ENTER is on and the visitor is signed out.
 export default function Welcome() {
   const { loading, openModal } = useAuth()
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col">
+      <PosterBackdrop />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 text-center">
         <Logo />
         <h1 className="mt-8 text-3xl font-extrabold leading-tight sm:text-4xl">Find where to watch any movie or series</h1>
