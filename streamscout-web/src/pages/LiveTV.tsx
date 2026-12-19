@@ -23,7 +23,7 @@ export default function LiveTV() {
         <Radio className="h-6 w-6 text-accent" aria-hidden /> Live TV
       </h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
-        Live news channels in Indian languages, played from each channel&apos;s own official YouTube stream. If a channel is not live right now, open it on YouTube.
+        Live news channels in Indian languages, opened from each channel&apos;s own official YouTube stream. Use the play icon to try the player here. Some channels only allow YouTube itself.
       </p>
 
       {playing && (
@@ -55,7 +55,28 @@ export default function LiveTV() {
         </section>
       )}
 
-      <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filter by language">
+      <section className="mt-6" aria-labelledby="apps-h">
+        <h2 id="apps-h" className="text-lg font-bold">
+          Entertainment channels and live sport (official apps)
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">These stream only inside their own apps, so we link you to the official sites. Some need a subscription.</p>
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {OFFICIAL_LIVE_APPS.map((a) => (
+            <li key={a.name}>
+              <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex h-full items-center justify-between gap-2 rounded-xl border border-accent/40 bg-surface p-4 transition hover:bg-surface2">
+                <span className="min-w-0">
+                  <span className="block font-semibold">{a.name}</span>
+                  <span className="block text-xs text-muted">{a.note}</span>
+                </span>
+                <ExternalLink className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <h2 className="mt-10 text-lg font-bold">News channels</h2>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter by language">
         {LIVE_LANGUAGES.map((l) => (
           <button
             key={l}
@@ -78,36 +99,17 @@ export default function LiveTV() {
                 <p className="truncate font-semibold">{c.name}</p>
                 <p className="text-xs text-muted">{c.language}</p>
               </div>
-              <button type="button" onClick={() => setPlaying(c)} className="btn-primary !px-3 !py-1.5 text-sm" aria-label={`Watch ${c.name} live`}>
-                <Play className="h-4 w-4" aria-hidden /> Watch
-              </button>
-              <a href={youtubeUrl(c)} target="_blank" rel="noopener noreferrer" className="btn-ghost !p-2" aria-label={`Open ${c.name} on YouTube`} title="Open on YouTube">
-                <ExternalLink className="h-4 w-4" aria-hidden />
+              <a href={youtubeUrl(c)} target="_blank" rel="noopener noreferrer" className="btn-primary !px-3 !py-1.5 text-sm" aria-label={`Watch ${c.name} live on YouTube`}>
+                <ExternalLink className="h-4 w-4" aria-hidden /> Watch live
               </a>
+              <button type="button" onClick={() => setPlaying(c)} className="btn-ghost !p-2" aria-label={`Play ${c.name} here`} title="Play here (if the channel allows it)">
+                <Play className="h-4 w-4" aria-hidden />
+              </button>
             </li>
           )
         })}
       </ul>
 
-      <section className="mt-10" aria-labelledby="apps-h">
-        <h2 id="apps-h" className="text-lg font-bold">
-          Entertainment channels and live sport
-        </h2>
-        <p className="mt-1 max-w-2xl text-sm text-muted">These stream only inside their own apps, so we link you to the official sites. Some need a subscription.</p>
-        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {OFFICIAL_LIVE_APPS.map((a) => (
-            <li key={a.name}>
-              <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex h-full items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 transition hover:bg-surface2">
-                <span className="min-w-0">
-                  <span className="block font-semibold">{a.name}</span>
-                  <span className="block text-xs text-muted">{a.note}</span>
-                </span>
-                <ExternalLink className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   )
 }
