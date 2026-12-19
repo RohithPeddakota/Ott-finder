@@ -166,6 +166,13 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def title_detail(svc: Svc, media_type: MediaPath, tmdb_id: Annotated[int, Path(ge=1)]) -> TitleDetail:
         return await svc.titles.detail(media_type, tmdb_id)
 
+    @app.get("/api/channel-logos")
+    async def channel_logos(
+        svc: Svc, names: Annotated[str, Query(min_length=1, max_length=600, description="Comma separated channel names")]
+    ) -> dict[str, str | None]:
+        wanted = list(dict.fromkeys(n.strip() for n in names.split(",") if 0 < len(n.strip()) <= 40))[:20]
+        return await svc.titles.channel_logos(wanted)
+
     @app.get("/api/people/{person_id}", response_model=PersonDetail)
     async def person_detail(svc: Svc, person_id: Annotated[int, Path(ge=1)]) -> PersonDetail:
         return await svc.titles.person(person_id)

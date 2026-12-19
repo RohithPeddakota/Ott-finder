@@ -33,10 +33,21 @@ export const LIVE_CHANNELS: LiveChannel[] = [
 
 export const LIVE_LANGUAGES = ['All', ...Array.from(new Set(LIVE_CHANNELS.map((c) => c.language)))]
 
-// Official apps and sites where live channels and live sport are streamed. We only link out.
-export const OFFICIAL_LIVE_APPS = [
-  { name: 'JioHotstar', note: 'Live sport and live channels', url: 'https://www.hotstar.com' },
-  { name: 'SonyLIV', note: 'Live sport and Sony channels', url: 'https://www.sonyliv.com' },
-  { name: 'ZEE5', note: 'Live TV channels and shows', url: 'https://www.zee5.com' },
-  { name: 'Sun NXT', note: 'Sun network live channels', url: 'https://www.sunnxt.com' },
+// Entertainment channels, grouped by the official app they stream on. We only link to the app; the streams are
+// licensed to it. Only names confirmed from the provider's own listing are included.
+export interface AppGroup {
+  app: string
+  url: string
+  note: string
+  channels: string[]
+}
+export const APP_GROUPS: AppGroup[] = [
+  {
+    app: 'Sun NXT',
+    url: 'https://www.sunnxt.com',
+    note: 'Live channels from the Sun TV Network. Needs a Sun NXT subscription.',
+    channels: ['Sun TV', 'Gemini TV', 'Udaya TV', 'Surya TV', 'K TV', 'Sun News', 'Sun Music', 'Sun Neo', 'Sun Marathi', 'Sun Bangla'],
+  },
+  { app: 'ZEE5', url: 'https://www.zee5.com', note: 'Live TV in entertainment, news, movies and devotional. Most paid plans include it.', channels: [] },
+  { app: 'JioHotstar', url: 'https://www.hotstar.com', note: 'Live sport and live channels.', channels: [] },
 ]

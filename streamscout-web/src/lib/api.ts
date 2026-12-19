@@ -82,6 +82,7 @@ page: f.page,
 region,
 }),
 person: (id: number) => request<PersonDetail>(`/people/${id}`),
+channelLogos: (names: string[]) => request<Record<string, string | null>>(`/channel-logos?names=${encodeURIComponent(names.join(','))}`),
 title: (type: string, id: number) => request<TitleDetail>(`/titles/${type}/${id}`),
 ratings: (type: string, id: number) => request<Ratings>(`/titles/${type}/${id}/ratings`),
 availability: (type: string, id: number, region: string) =>

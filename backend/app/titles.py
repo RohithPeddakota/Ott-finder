@@ -60,6 +60,23 @@ class TitleService:
         )
 
     # ---------- details ----------
+    async def channel_logos(self, names: list[str]) -> dict[str, str | None]:
+        """TMDB company logo per channel name. Only an exact (case-insensitive) name match is used, never a guess."""
+
+        async def one(name: str) -> str | None:
+            try:
+                data = await self.tmdb.get("/search/company", static=True, query=name)
+            except ApiError:
+                return None
+            want = name.strip().lower()
+            for row in data.get("results") or []:
+                if str(row.get("name", "")).strip().lower() == want and row.get("logo_path"):
+                    return img(row["logo_path"], "w185")
+            return None
+
+        found = await asyncio.gather(*(one(n) for n in names))
+        return dict(zip(names, found))
+
     async def person(self, person_id: int) -> PersonDetail:
         raw, genre_map = await asyncio.gather(
             self.tmdb.get(f"/person/{person_id}", append_to_response="combined_credits,external_ids"),

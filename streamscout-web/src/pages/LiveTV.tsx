@@ -1,10 +1,18 @@
 import { ExternalLink, Play, Radio } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { LIVE_CHANNELS, LIVE_LANGUAGES, OFFICIAL_LIVE_APPS, type LiveChannel } from '../lib/liveChannels'
+import { api } from '../lib/api'
+import { LIVE_CHANNELS, LIVE_LANGUAGES, APP_GROUPS, type LiveChannel } from '../lib/liveChannels'
 import { cn } from '../lib/utils'
 
 const youtubeUrl = (c: LiveChannel) => `https://www.youtube.com/@${c.handle}/live`
 const embedUrl = (c: LiveChannel) => `https://www.youtube-nocookie.com/embed/live_stream?channel=${c.youtubeChannelId}&autoplay=1`
+
+function ChannelLogo({ name, logo }: { name: string; logo: string | null }) {
+  const [failed, setFailed] = useState(false)
+  if (!logo || failed) return <Radio className="h-5 w-5 shrink-0 text-muted" aria-hidden />
+  return <img src={logo} alt="" aria-hidden loading="lazy" onError={() => setFailed(true)} className="h-7 w-7 shrink-0 rounded bg-white object-contain p-0.5" title={name} />
+}
 
 export default function LiveTV() {
   const [language, setLanguage] = useState('All')
@@ -15,6 +23,8 @@ export default function LiveTV() {
       document.title = 'StreamScout - Where to watch any movie or series'
     }
   }, [])
+  const names = APP_GROUPS.flatMap((g) => g.channels)
+  const { data: logos } = useQuery({ queryKey: ['channel-logos'], queryFn: () => api.channelLogos(names), staleTime: 24 * 3600 * 1000, retry: 0 })
   const shown = language === 'All' ? LIVE_CHANNELS : LIVE_CHANNELS.filter((c) => c.language === language)
 
   return (
@@ -57,22 +67,34 @@ export default function LiveTV() {
 
       <section className="mt-6" aria-labelledby="apps-h">
         <h2 id="apps-h" className="text-lg font-bold">
-          Entertainment channels and live sport (official apps)
+          Entertainment channels
         </h2>
-        <p className="mt-1 max-w-2xl text-sm text-muted">These stream only inside their own apps, so we link you to the official sites. Some need a subscription.</p>
-        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {OFFICIAL_LIVE_APPS.map((a) => (
-            <li key={a.name}>
-              <a href={a.url} target="_blank" rel="noopener noreferrer" className="flex h-full items-center justify-between gap-2 rounded-xl border border-accent/40 bg-surface p-4 transition hover:bg-surface2">
-                <span className="min-w-0">
-                  <span className="block font-semibold">{a.name}</span>
-                  <span className="block text-xs text-muted">{a.note}</span>
-                </span>
-                <ExternalLink className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-              </a>
-            </li>
+        <p className="mt-1 max-w-2xl text-sm text-muted">These channels play only inside their official apps, so each one opens the app&apos;s website.</p>
+        <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {APP_GROUPS.map((g) => (
+            <div key={g.app} className="rounded-xl border border-accent/40 bg-surface p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold">{g.app}</h3>
+                <a href={g.url} target="_blank" rel="noopener noreferrer" className="btn-primary !px-3 !py-1.5 text-sm">
+                  <ExternalLink className="h-4 w-4" aria-hidden /> Open {g.app}
+                </a>
+              </div>
+              <p className="mt-1 text-xs text-muted">{g.note}</p>
+              {g.channels.length > 0 && (
+                <ul className="mt-3 grid grid-cols-2 gap-2">
+                  {g.channels.map((n) => (
+                    <li key={n}>
+                      <a href={g.url} target="_blank" rel="noopener noreferrer" className="flex h-full items-center gap-2 rounded-lg border border-line bg-surface2 p-2 text-sm font-semibold transition hover:border-accent">
+                        <ChannelLogo name={n} logo={logos?.[n] ?? null} />
+                        <span className="min-w-0 truncate">{n}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           ))}
-        </ul>
+        </div>
       </section>
 
       <h2 className="mt-10 text-lg font-bold">News channels</h2>

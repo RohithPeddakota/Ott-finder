@@ -45,6 +45,10 @@ def handler(request: httpx.Request) -> httpx.Response:
                 "combined_credits": {"cast": [MOVIE, MOVIE, {**MOVIE, "id": 7, "media_type": "person"}], "crew": []}})
         if path == "/3/movie/999":
             return httpx.Response(404, json={})
+        if path == "/3/search/company":
+            return httpx.Response(200, json={"results": [
+                {"id": 1, "name": "Sun TV Network", "logo_path": "/wrong.png"},
+                {"id": 2, "name": "Sun TV", "logo_path": "/sun.png"}]})
         if "/search/" in path:
             return httpx.Response(200, json={"results": [MOVIE], "total_pages": 1, "total_results": 1})
         if "/discover/" in path or "/trending/" in path or "/top_rated" in path or "/upcoming" in path:
@@ -173,3 +177,11 @@ def test_person_detail_dedupes_credits(client):
     d = r.json()
     assert d["name"] == "Brad Pitt" and d["imdb_url"].endswith("nm0000093/")
     assert len(d["filmography"]) == 1 and d["known_for"][0]["id"] == 550
+
+
+def test_channel_logos_exact_match_only(client):
+    r = client.get("/api/channel-logos", params={"names": "Sun TV,Gemini TV"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["Sun TV"].endswith("/w185/sun.png")
+    assert d["Gemini TV"] is None  # no exact match, so no logo rather than a guess
