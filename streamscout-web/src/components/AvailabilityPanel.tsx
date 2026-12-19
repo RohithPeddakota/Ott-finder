@@ -271,11 +271,15 @@ Our availability sources didn&apos;t respond. Please try again in a moment.
 Prime Video needs an Amazon Prime membership.{' '}
 <a href={PRIME_PLANS_URL} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-accent hover:underline">
 See Prime plans on Amazon.in
+</a>
+{' '}or watch on your TV with a{' '}
+<a href={FIRE_TV_URL} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-accent hover:underline">
+Fire TV Stick
 </a>{' '}
-<span className="text-[11px] opacity-70">(affiliate link)</span>
+<span className="text-[11px] opacity-70">(affiliate links)</span>
 </p>
 )}
-{AFFILIATE_ENABLED && region === 'IN' && platforms.some((p) => p.options.some((o) => o.type === 'stream')) && (
+{AFFILIATE_ENABLED && region === 'IN' && !platforms.some((p) => p.key === 'primevideo' && p.options.some((o) => o.type === 'stream')) && platforms.some((p) => p.options.some((o) => o.type === 'stream')) && (
 <p className="text-sm text-muted">
 Want it on your TV?{' '}
 <a href={FIRE_TV_URL} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-accent hover:underline">
