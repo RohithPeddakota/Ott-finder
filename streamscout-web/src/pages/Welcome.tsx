@@ -11,6 +11,13 @@ export default function Welcome() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 text-center">
         <Logo />
         <h1 className="mt-8 text-3xl font-extrabold leading-tight sm:text-4xl">Find where to watch any movie or series</h1>
+        <ul className="mt-4 flex flex-wrap justify-center gap-2" aria-label="Highlights">
+          {['Movies and series', 'IMDb, Rotten Tomatoes, Metacritic', 'Made for India', 'Voice search'].map((t) => (
+            <li key={t} className="rounded-full border border-line bg-surface2/60 px-3 py-1 text-xs font-semibold text-muted">
+              {t}
+            </li>
+          ))}
+        </ul>
         <p className="mt-3 text-sm text-muted">
           Sign in or create a free account to see where titles stream in India, with IMDb, Rotten Tomatoes and Metacritic ratings.
         </p>
