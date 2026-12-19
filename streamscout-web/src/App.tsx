@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { AuthModal } from './components/AuthModal'
 import { LIVE_TV_ENABLED } from './config'
+import { CookieNotice } from './components/CookieNotice'
 import { Footer } from './components/Footer'
 import { Navbar } from './components/Navbar'
 import { useUpdateCheck } from './hooks/useUpdateCheck'
@@ -11,6 +12,7 @@ import Library from './pages/Library'
 import LiveTV from './pages/LiveTV'
 import PersonPage from './pages/Person'
 import NotFound from './pages/NotFound'
+import Privacy from './pages/Privacy'
 import Profile from './pages/Profile'
 import TitleDetailPage from './pages/TitleDetail'
 function ScrollToTop() {
@@ -35,6 +37,7 @@ return (
 <Route path="/library" element={<Library />} />
 {LIVE_TV_ENABLED && <Route path="/live" element={<LiveTV />} />}
 <Route path="/profile" element={<Profile />} />
+<Route path="/privacy" element={<Privacy />} />
 <Route path="/title/:type/:id" element={<TitleDetailPage />} />
 <Route path="/person/:id" element={<PersonPage />} />
 <Route path="*" element={<NotFound />} />
@@ -42,6 +45,7 @@ return (
 </div>
 </main>
 <Footer />
+<CookieNotice />
 <AuthModal />
 </div>
 )

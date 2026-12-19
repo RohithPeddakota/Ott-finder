@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { AFFILIATE_ENABLED } from '../config'
 
 export function Footer() {
@@ -14,6 +15,11 @@ certified by TMDB. Streaming availability: <b>JustWatch</b> (via TMDB) and <b>Wa
 and Metacritic scores: <b>OMDb</b>. All trademarks belong to their respective owners.
 </p>
 {AFFILIATE_ENABLED && <p>As an Amazon Associate, I earn from qualifying purchases.</p>}
+<p>
+<Link to="/privacy" className="font-semibold hover:text-fg hover:underline">
+Privacy policy and cookies
+</Link>
+</p>
 </div>
 </footer>
 )
