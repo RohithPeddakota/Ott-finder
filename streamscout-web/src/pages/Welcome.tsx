@@ -1,5 +1,4 @@
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
@@ -7,12 +6,6 @@ import { useAuth } from '../context/AuthContext'
 // Shown instead of the site when REQUIRE_LOGIN_TO_ENTER is on and the visitor is signed out.
 export default function Welcome() {
   const { loading, openModal } = useAuth()
-  const opened = useRef(false)
-  useEffect(() => {
-    if (loading || opened.current) return
-    opened.current = true
-    openModal()
-  }, [loading, openModal])
   return (
     <div className="flex min-h-screen flex-col">
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 text-center">
