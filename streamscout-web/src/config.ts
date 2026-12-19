@@ -10,6 +10,7 @@ export const MOBILE_LOGIN = false
 // Set AFFILIATE_ENABLED to false to remove all affiliate links and the disclosure line.
 export const AFFILIATE_ENABLED = true
 export const AMAZON_ASSOCIATE_TAG = 'streamscout74-21'
+export const FIRE_TV_URL = `https://www.amazon.in/s?k=fire+tv+stick&tag=${AMAZON_ASSOCIATE_TAG}`
 export const PRIME_PLANS_URL = `https://www.amazon.in/prime?tag=${AMAZON_ASSOCIATE_TAG}`
 
 // Cloudflare Turnstile bot check on email sign-in and sign-up. The site key is public by design;

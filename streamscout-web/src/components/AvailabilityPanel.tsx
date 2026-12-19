@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, ExternalLink, Globe2, Info, Play, SearchX, Tv2 } from 'lucide-react'
 import { useState } from 'react'
-import { AFFILIATE_ENABLED, PRIME_PLANS_URL } from '../config'
+import { AFFILIATE_ENABLED, FIRE_TV_URL, PRIME_PLANS_URL } from '../config'
 import { useRegion } from '../context/RegionContext'
 import { api } from '../lib/api'
 import type { AvailabilityEntry, MediaType } from '../lib/types'
@@ -271,6 +271,15 @@ Our availability sources didn&apos;t respond. Please try again in a moment.
 Prime Video needs an Amazon Prime membership.{' '}
 <a href={PRIME_PLANS_URL} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-accent hover:underline">
 See Prime plans on Amazon.in
+</a>{' '}
+<span className="text-[11px] opacity-70">(affiliate link)</span>
+</p>
+)}
+{AFFILIATE_ENABLED && region === 'IN' && platforms.some((p) => p.options.some((o) => o.type === 'stream')) && (
+<p className="text-sm text-muted">
+Want it on your TV?{' '}
+<a href={FIRE_TV_URL} target="_blank" rel="sponsored noopener noreferrer" className="font-semibold text-accent hover:underline">
+See Fire TV Stick on Amazon.in
 </a>{' '}
 <span className="text-[11px] opacity-70">(affiliate link)</span>
 </p>
