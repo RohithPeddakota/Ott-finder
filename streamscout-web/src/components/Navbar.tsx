@@ -1,4 +1,4 @@
-import { Bookmark, Clapperboard, Compass, Home, LogOut, Moon, Sun, Tv, User } from 'lucide-react'
+import { Bookmark, Clapperboard, Compass, Home, LogOut, Moon, Radio, Sun, Tv, User } from 'lucide-react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
@@ -12,6 +12,7 @@ const links = [
 { to: '/browse?type=movie', label: 'Movies', icon: Clapperboard, end: false },
 { to: '/browse?type=tv', label: 'Series', icon: Tv, end: false },
 { to: '/browse', label: 'Browse', icon: Compass, end: true },
+{ to: '/live', label: 'Live TV', icon: Radio, end: true },
 ]
 export function Navbar() {
 const { theme, toggle } = useTheme()
@@ -38,8 +39,8 @@ key={l.label}
 to={l.to}
 end={l.end}
 className={({ isActive: routeActive }) => {
-const active = l.to === '/' ? routeActive : isActive(l.to, l.end, window.location.pathname)
-return cn('rounded-full px-3 py-1.5 text-sm font-semibold transition', active ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-surface2 hover:text-fg')
+const active = l.to === '/' || l.to === '/live' ? routeActive : isActive(l.to, l.end, window.location.pathname)
+return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition', active ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-surface2 hover:text-fg')
 }}
 >
 {l.label}
@@ -63,10 +64,10 @@ return cn('rounded-full px-3 py-1.5 text-sm font-semibold transition', active ? 
 {user ? (
 <>
 <Link to="/profile" className="btn-ghost !px-3" title={user.email ?? 'Your profile'} aria-label="Your profile">
-<User className="h-4 w-4" aria-hidden /> <span className="hidden lg:inline">Profile</span>
+<User className="h-4 w-4" aria-hidden /> <span className="hidden 2xl:inline">Profile</span>
 </Link>
 <button type="button" onClick={() => void signOut()} className="btn-ghost !px-3" title="Sign out" aria-label="Sign out">
-<LogOut className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Sign out</span>
+<LogOut className="h-4 w-4" aria-hidden /> <span className="hidden 2xl:inline">Sign out</span>
 </button>
 </>
 ) : (
@@ -81,7 +82,7 @@ return cn('rounded-full px-3 py-1.5 text-sm font-semibold transition', active ? 
 </div>
 </header>
 <nav className="glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-line/60 md:hidden" aria-label="Mobile">
-<ul className="mx-auto grid max-w-md grid-cols-4">
+<ul className="mx-auto grid max-w-md grid-cols-5">
 {[...links.filter((l) => l.label !== 'Browse'), { to: '/library', label: 'Library', icon: Bookmark, end: true }].map((l) => {
 const Icon = l.icon
 return (
@@ -90,7 +91,7 @@ return (
 to={l.to}
 end={l.end}
 className={({ isActive: routeActive }) => {
-const active = l.to === '/' || l.to === '/library' ? routeActive : isActive(l.to, l.end, window.location.pathname)
+const active = l.to === '/' || l.to === '/library' || l.to === '/live' ? routeActive : isActive(l.to, l.end, window.location.pathname)
 return cn('flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold', active ? 'text-accent' : 'text-muted')
 }}
 >
