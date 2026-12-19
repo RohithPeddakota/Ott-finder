@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { AuthModal } from './components/AuthModal'
+import { LIVE_TV_ENABLED } from './config'
 import { Footer } from './components/Footer'
 import { Navbar } from './components/Navbar'
 import { useUpdateCheck } from './hooks/useUpdateCheck'
@@ -32,7 +33,7 @@ return (
 <Route path="/" element={<Home />} />
 <Route path="/browse" element={<Browse />} />
 <Route path="/library" element={<Library />} />
-<Route path="/live" element={<LiveTV />} />
+{LIVE_TV_ENABLED && <Route path="/live" element={<LiveTV />} />}
 <Route path="/profile" element={<Profile />} />
 <Route path="/title/:type/:id" element={<TitleDetailPage />} />
 <Route path="/person/:id" element={<PersonPage />} />

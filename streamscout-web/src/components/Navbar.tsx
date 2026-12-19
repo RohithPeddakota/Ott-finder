@@ -1,5 +1,6 @@
 import { Bookmark, Clapperboard, Compass, Home, LogOut, Moon, Radio, Sun, Tv, User } from 'lucide-react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
+import { LIVE_TV_ENABLED } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
 import { useTheme } from '../context/ThemeContext'
@@ -7,13 +8,14 @@ import { cn } from '../lib/utils'
 import { Logo } from './Logo'
 import { MotionToggle } from './MotionToggle'
 import { SearchBar } from './SearchBar'
-const links = [
+const allLinks = [
 { to: '/', label: 'Home', icon: Home, end: true },
 { to: '/browse?type=movie', label: 'Movies', icon: Clapperboard, end: false },
 { to: '/browse?type=tv', label: 'Series', icon: Tv, end: false },
 { to: '/browse', label: 'Browse', icon: Compass, end: true },
 { to: '/live', label: 'Live TV', icon: Radio, end: true },
 ]
+const links = allLinks.filter((l) => LIVE_TV_ENABLED || l.to !== '/live')
 export function Navbar() {
 const { theme, toggle } = useTheme()
 const { user, openModal, signOut } = useAuth()
@@ -82,7 +84,7 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 </div>
 </header>
 <nav className="glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-line/60 md:hidden" aria-label="Mobile">
-<ul className="mx-auto grid max-w-md grid-cols-5">
+<ul className={cn('mx-auto grid max-w-md', LIVE_TV_ENABLED ? 'grid-cols-5' : 'grid-cols-4')}>
 {[...links.filter((l) => l.label !== 'Browse'), { to: '/library', label: 'Library', icon: Bookmark, end: true }].map((l) => {
 const Icon = l.icon
 return (

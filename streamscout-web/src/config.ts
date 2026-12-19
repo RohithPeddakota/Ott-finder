@@ -15,3 +15,6 @@ export const PRIME_PLANS_URL = `https://www.amazon.in/prime?tag=${AMAZON_ASSOCIA
 // Cloudflare Turnstile bot check on email sign-in and sign-up. The site key is public by design;
 // the secret key lives only in the Supabase dashboard (Authentication > Attack Protection).
 export const TURNSTILE_SITE_KEY = '0x4AAAAAAG12D-Vl6Dqo-i1r'
+
+// Live TV is built but switched off. Set to true to show the nav link and the /live page.
+export const LIVE_TV_ENABLED = false
