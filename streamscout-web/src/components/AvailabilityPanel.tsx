@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, ExternalLink, Globe2, Info, Play, SearchX, Tv2 } from 'lucide-react'
 import { useState } from 'react'
-import { AFFILIATE_ENABLED, FIRE_TV_URL, PRIME_PLANS_URL } from '../config'
+import { AFFILIATE_ENABLED, FIRE_TV_URL, PRIME_PLANS_URL, REQUIRE_LOGIN_FOR_AVAILABILITY } from '../config'
+import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
 import { api } from '../lib/api'
 import type { AvailabilityEntry, MediaType } from '../lib/types'
@@ -180,7 +181,7 @@ type: MediaType
 id: number
 title: string
 }
-export function AvailabilityPanel({ type, id, title }: Props) {
+function AvailabilityContent({ type, id, title }: Props) {
 const { region, setRegion } = useRegion()
 const countries = useQuery({ queryKey: ['countries'], queryFn: api.countries, staleTime: 24 * 3600_000 })
 const q = useQuery({
@@ -325,5 +326,25 @@ return (
 <p className="text-sm text-muted">{children}</p>
 </div>
 </div>
+)
+}
+
+export function AvailabilityPanel(props: Props) {
+const { user, loading, available, openModal } = useAuth()
+if (!REQUIRE_LOGIN_FOR_AVAILABILITY || !available || user) return <AvailabilityContent {...props} />
+return (
+<section className="card-surface space-y-3 p-5" aria-labelledby="where-h">
+<h2 id="where-h" className="text-lg font-bold">Where to watch</h2>
+{loading ? (
+<div className="skeleton h-[66px]" aria-busy="true" aria-label="Checking your sign-in" />
+) : (
+<>
+<p className="text-sm text-muted">Sign in or create a free account to see where {props.title} is streaming. You can also save titles to your watchlist and rate them.</p>
+<button type="button" onClick={openModal} className="btn-primary">
+Sign in or create account
+</button>
+</>
+)}
+</section>
 )
 }
