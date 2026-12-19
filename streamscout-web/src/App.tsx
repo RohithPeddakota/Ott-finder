@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { AuthModal } from './components/AuthModal'
 import { LIVE_TV_ENABLED, REQUIRE_LOGIN_TO_ENTER } from './config'
 import { useAuth } from './context/AuthContext'
+import ComingSoon from './pages/ComingSoon'
 import Welcome from './pages/Welcome'
 import { SplashIntro } from './components/SplashIntro'
 import { CookieNotice } from './components/CookieNotice'
@@ -54,6 +55,7 @@ return (
 <Route path="/library" element={<Library />} />
 {LIVE_TV_ENABLED && <Route path="/live" element={<LiveTV />} />}
 <Route path="/profile" element={<Profile />} />
+<Route path="/coming-soon" element={<ComingSoon />} />
 <Route path="/privacy" element={<Privacy />} />
 <Route path="/terms" element={<Terms />} />
 <Route path="/title/:type/:id" element={<TitleDetailPage />} />

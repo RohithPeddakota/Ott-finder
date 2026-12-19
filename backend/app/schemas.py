@@ -30,6 +30,18 @@ class TitleCard(BaseModel):
     imdb_rating: float | None = None  # only set when the request enriched results with OMDb
 
 
+class ScheduleItem(TitleCard):
+    release_on: str | None = None  # date this title reaches OTT (movies: TMDB digital release) or premieres (series)
+    kind: Literal["digital", "premiere"] = "digital"
+
+
+class ScheduleResponse(BaseModel):
+    region: str
+    coming: list[ScheduleItem] = []
+    recent: list[ScheduleItem] = []
+    errors: list[str] = []
+
+
 class Section(BaseModel):
     items: list[TitleCard] = []
     error: str | None = None

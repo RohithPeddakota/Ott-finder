@@ -43,6 +43,9 @@ def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(200, json={"id": 1, "name": "Brad Pitt", "biography": "Actor.", "profile_path": "/x.jpg",
                 "birthday": "1963-12-18", "known_for_department": "Acting", "external_ids": {"imdb_id": "nm0000093"},
                 "combined_credits": {"cast": [MOVIE, MOVIE, {**MOVIE, "id": 7, "media_type": "person"}], "crew": []}})
+        if path.endswith("/release_dates") and path.startswith("/3/movie/"):
+            return httpx.Response(200, json={"results": [{"iso_3166_1": "IN", "release_dates": [
+                {"type": 3, "release_date": "2000-01-01T00:00:00.000Z"}, {"type": 4, "release_date": "2099-01-05T00:00:00.000Z"}]}]})
         if path == "/3/movie/999":
             return httpx.Response(404, json={})
         if path == "/3/search/company":
@@ -185,3 +188,42 @@ def test_channel_logos_exact_match_only(client):
     d = r.json()
     assert d["Sun TV"].endswith("/w185/sun.png")
     assert d["Gemini TV"] is None  # no exact match, so no logo rather than a guess
+
+
+def test_schedule_uses_tmdb_digital_dates_only(client):
+    body = client.get("/api/schedule").json()
+    assert body["region"] == "IN"
+    assert [i["title"] for i in body["coming"]] == ["Fight Club"]
+    assert body["coming"][0]["release_on"] == "2099-01-05" and body["coming"][0]["kind"] == "digital"
+    assert body["recent"] == []  # the mocked digital date is in the future, so it is not "recent"
+
+
+def test_alert_check_only_announces_real_platforms():
+    import asyncio
+
+    from app.alerts import run_alert_check
+    from app.config import Settings
+
+    calls: list[tuple[str, dict]] = []
+
+    def supa(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        name = request.url.path.rsplit("/", 1)[-1]
+        calls.append((name, body))
+        if name == "alerts_due":
+            return httpx.Response(200, json=[{"media_type": "movie", "tmdb_id": 550, "region": "IN"}, {"media_type": "movie", "tmdb_id": 551, "region": "IN"}])
+        return httpx.Response(200, json=1)
+
+    class Titles:
+        async def streaming_platforms(self, media_type, tmdb_id, region):
+            return ["Netflix"] if tmdb_id == 550 else []
+
+    s = Settings(supabase_url="https://x.supabase.co", supabase_key="pk", job_token="tok")
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
+            return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
+    out = asyncio.run(go())
+    assert out == {"checked": 2, "announced": 1, "errors": 0}
+    delivered = [b for n, b in calls if n == "alerts_deliver"]
+    assert len(delivered) == 1 and delivered[0]["p_tmdb_id"] == 550 and delivered[0]["p_platforms"] == ["Netflix"]
+    assert all(b["p_token"] == "tok" for _, b in calls)

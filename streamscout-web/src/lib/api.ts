@@ -1,6 +1,7 @@
 import type {
   PersonDetail,
-Availability, BrowseFilters, BrowseResponse, Country, Genre, Health, HomeResponse, Language,
+Availability, BrowseFilters, BrowseResponse, Country, Genre, Health, HomeResponse,
+  ScheduleResponse, Language,
 Provider, Ratings, Suggestion, TitleCardData, TitleDetail,
 } from './types'
 import { API_BASE } from '../config'
@@ -58,6 +59,7 @@ buy: 'buy',
 export const api = {
 health: () => request<Health>('/health'),
 home: (region: string) => request<HomeResponse>('/home', { region }),
+schedule: (region: string) => request<ScheduleResponse>('/schedule', { region }),
 genres: (type: string) => request<Genre[]>('/genres', { type }),
 byGenre: (type: string, genre: number, region: string) =>
 request<TitleCardData[]>('/discover/genre', { type, genre, region }),

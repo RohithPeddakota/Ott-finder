@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AvailabilityPanel } from '../components/AvailabilityPanel'
 import { ErrorState } from '../components/ErrorState'
+import { AlertButton } from '../components/AlertButton'
 import { ListButtons } from '../components/ListButtons'
 import { PeopleRow } from '../components/PeopleRow'
 import { Poster } from '../components/Poster'
@@ -92,6 +93,7 @@ return (
 </button>
 )}
 <ListButtons card={card} />
+<AlertButton card={card} />
 <ShareButton title={d.title} text={shareText} />
 </div>
 <p className="max-w-3xl text-[15px] leading-relaxed">{d.overview || 'No storyline has been published for this title yet.'}</p>

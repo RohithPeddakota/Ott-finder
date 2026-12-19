@@ -3,6 +3,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { AlertsProvider } from './context/AlertsContext'
 import { AuthProvider } from './context/AuthContext'
 import { LibraryProvider } from './context/LibraryContext'
 import { RegionProvider } from './context/RegionContext'
@@ -27,9 +28,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 <ToastProvider>
 <AuthProvider>
 <LibraryProvider>
+<AlertsProvider>
 <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
 <App />
 </BrowserRouter>
+</AlertsProvider>
 </LibraryProvider>
 </AuthProvider>
 </ToastProvider>

@@ -1,4 +1,4 @@
-import { Bookmark, Clapperboard, Compass, Home, LogOut, Moon, Radio, Sun, Tv, User } from 'lucide-react'
+import { Bookmark, Clapperboard, Compass, CalendarClock, Home, LogOut, Moon, Radio, Sun, Tv, User } from 'lucide-react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
 import { LIVE_TV_ENABLED } from '../config'
 import { useAuth } from '../context/AuthContext'
@@ -6,6 +6,7 @@ import { useRegion } from '../context/RegionContext'
 import { useTheme } from '../context/ThemeContext'
 import { cn } from '../lib/utils'
 import { Logo } from './Logo'
+import { NotificationBell } from './NotificationBell'
 import { MotionToggle } from './MotionToggle'
 import { SearchBar } from './SearchBar'
 const allLinks = [
@@ -13,9 +14,11 @@ const allLinks = [
 { to: '/browse?type=movie', label: 'Movies', icon: Clapperboard, end: false },
 { to: '/browse?type=tv', label: 'Series', icon: Tv, end: false },
 { to: '/browse', label: 'Browse', icon: Compass, end: true },
+{ to: '/coming-soon', label: 'Coming soon', icon: CalendarClock, end: true },
 { to: '/live', label: 'Live TV', icon: Radio, end: true },
 ]
 const links = allLinks.filter((l) => LIVE_TV_ENABLED || l.to !== '/live')
+const mobileLinks = [...links.filter((l) => l.label !== 'Browse'), { to: '/library', label: 'Library', icon: Bookmark, end: true }]
 export function Navbar() {
 const { theme, toggle } = useTheme()
 const { user, openModal, signOut } = useAuth()
@@ -41,7 +44,7 @@ key={l.label}
 to={l.to}
 end={l.end}
 className={({ isActive: routeActive }) => {
-const active = l.to === '/' || l.to === '/live' ? routeActive : isActive(l.to, l.end, window.location.pathname)
+const active = !l.to.startsWith('/browse') ? routeActive : isActive(l.to, l.end, window.location.pathname)
 return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition', active ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-surface2 hover:text-fg')
 }}
 >
@@ -59,6 +62,7 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 <Link to="/library" className="btn-ghost hidden !p-2 md:inline-flex" aria-label="My library">
 <Bookmark className="h-4 w-4" aria-hidden />
 </Link>
+{user && <NotificationBell />}
 <MotionToggle />
 <button type="button" onClick={toggle} className="btn-ghost !p-2" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>
 {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
@@ -84,8 +88,8 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 </div>
 </header>
 <nav className="glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-line/60 md:hidden" aria-label="Mobile">
-<ul className={cn('mx-auto grid max-w-md', LIVE_TV_ENABLED ? 'grid-cols-5' : 'grid-cols-4')}>
-{[...links.filter((l) => l.label !== 'Browse'), { to: '/library', label: 'Library', icon: Bookmark, end: true }].map((l) => {
+<ul className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${mobileLinks.length}, minmax(0, 1fr))` }}>
+{mobileLinks.map((l) => {
 const Icon = l.icon
 return (
 <li key={l.label}>
@@ -93,7 +97,7 @@ return (
 to={l.to}
 end={l.end}
 className={({ isActive: routeActive }) => {
-const active = l.to === '/' || l.to === '/library' || l.to === '/live' ? routeActive : isActive(l.to, l.end, window.location.pathname)
+const active = !l.to.startsWith('/browse') ? routeActive : isActive(l.to, l.end, window.location.pathname)
 return cn('flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold', active ? 'text-accent' : 'text-muted')
 }}
 >

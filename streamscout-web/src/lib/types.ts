@@ -191,3 +191,14 @@ tmdb_url: string
 known_for: TitleCardData[]
 filmography: TitleCardData[]
 }
+
+export interface ScheduleItem extends TitleCardData {
+release_on: string | null
+kind: 'digital' | 'premiere'
+}
+export interface ScheduleResponse {
+region: string
+coming: ScheduleItem[]
+recent: ScheduleItem[]
+errors: string[]
+}

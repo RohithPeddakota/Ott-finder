@@ -17,6 +17,8 @@ from .schemas import (
     Genre,
     HomeResponse,
     Provider,
+    ScheduleItem,
+    ScheduleResponse,
     Section,
     Suggestion,
     TitleCard,
@@ -146,6 +148,62 @@ class CatalogService:
     ) -> list[TitleCard]:
         out = [self.to_card(r, genres, media_type) for r in rows]
         return [c for c in out if c]
+
+    # ---------- schedule ----------
+    async def _digital_date(self, movie_id: int, region: str) -> str | None:
+        """The earliest TMDB 'digital' release date (type 4) for the region, or None when TMDB has none."""
+        try:
+            data = await self.tmdb.get(f"/movie/{movie_id}/release_dates", static=True)
+        except ApiError:
+            return None
+        dates: list[str] = []
+        for country in data.get("results") or []:
+            if country.get("iso_3166_1") != region:
+                continue
+            for rd in country.get("release_dates") or []:
+                if rd.get("type") == 4 and rd.get("release_date"):
+                    dates.append(str(rd["release_date"])[:10])
+        return min(dates) if dates else None
+
+    async def schedule(self, region: str) -> ScheduleResponse:
+        """Upcoming and just-arrived OTT titles. Dates come from TMDB; platforms are never guessed here."""
+        today = date.today()
+        horizon = (today + timedelta(days=75)).isoformat()
+        back = (today - timedelta(days=14)).isoformat()
+        now = today.isoformat()
+        genres = await self.genre_map()
+        movie_base = {"region": region, "with_release_type": "4", "sort_by": "popularity.desc"}
+        tv_base = {"sort_by": "popularity.desc"}
+        on_ott = {"watch_region": region, "with_watch_monetization_types": "flatrate"}
+        jobs: dict[str, Any] = {
+            "coming_movies": self.tmdb.get("/discover/movie", **movie_base, **{"release_date.gte": now, "release_date.lte": horizon}),
+            "recent_movies": self.tmdb.get("/discover/movie", **movie_base, **on_ott, **{"release_date.gte": back, "release_date.lte": now}),
+            "coming_series": self.tmdb.get("/discover/tv", **tv_base, **{"first_air_date.gte": now, "first_air_date.lte": horizon}),
+            "recent_series": self.tmdb.get("/discover/tv", **tv_base, **on_ott, **{"first_air_date.gte": back, "first_air_date.lte": now}),
+        }
+        results = await asyncio.gather(*jobs.values(), return_exceptions=True)
+        by_key = dict(zip(jobs.keys(), results, strict=True))
+        if all(isinstance(r, Exception) for r in results):
+            raise results[0]  # type: ignore[misc]
+        errors = [k for k, r in by_key.items() if isinstance(r, Exception)]
+
+        def rows(key: str, mt: str) -> list[Any]:
+            res = by_key[key]
+            return [] if isinstance(res, Exception) else self.cards(res.get("results", []), genres, mt)[:18]
+
+        async def movies(cards: list[Any]) -> list[ScheduleItem]:
+            dates = await asyncio.gather(*[self._digital_date(c.id, region) for c in cards])
+            return [ScheduleItem(**c.model_dump(), release_on=d, kind="digital") for c, d in zip(cards, dates, strict=True) if d]
+
+        def series(cards: list[Any]) -> list[ScheduleItem]:
+            return [ScheduleItem(**c.model_dump(), release_on=c.release_date, kind="premiere") for c in cards if c.release_date]
+
+        cm, rm = await asyncio.gather(movies(rows("coming_movies", "movie")), movies(rows("recent_movies", "movie")))
+        coming = [i for i in [*cm, *series(rows("coming_series", "tv"))] if i.release_on and i.release_on >= now]
+        recent = [i for i in [*rm, *series(rows("recent_series", "tv"))] if i.release_on and back <= i.release_on <= now]
+        coming.sort(key=lambda i: (i.release_on or "", -i.popularity))
+        recent.sort(key=lambda i: (i.release_on or "", i.popularity), reverse=True)
+        return ScheduleResponse(region=region, coming=coming, recent=recent, errors=errors)
 
     # ---------- home ----------
     async def home(self, region: str) -> HomeResponse:

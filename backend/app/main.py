@@ -26,6 +26,7 @@ from .schemas import (
     PersonDetail,
     Provider,
     Ratings,
+    ScheduleResponse,
     Suggestion,
     TitleCard,
     TitleDetail,
@@ -123,6 +124,10 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     @app.get("/api/home", response_model=HomeResponse)
     async def home(svc: Svc, region: RegionQ = None) -> HomeResponse:
         return await svc.catalog.home(region_of(svc, region))
+
+    @app.get("/api/schedule", response_model=ScheduleResponse)
+    async def schedule(svc: Svc, region: RegionQ = None) -> ScheduleResponse:
+        return await svc.catalog.schedule(region_of(svc, region))
 
     @app.get("/api/genres", response_model=list[Genre])
     async def genres(svc: Svc, type: Literal["all", "movie", "tv"] = "all") -> list[Genre]:

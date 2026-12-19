@@ -1,0 +1,134 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { supabase } from '../lib/supabase'
+import type { CardLike, MediaType } from '../lib/types'
+import { useAuth } from '../context/AuthContext'
+import { useRegion } from './RegionContext'
+import { useToast } from './ToastContext'
+
+export interface AppNotification {
+  id: number
+  media_type: MediaType
+  tmdb_id: number
+  title: string
+  poster: string | null
+  body: string
+  created_at: string
+  read_at: string | null
+}
+
+interface AlertsValue {
+  notifications: AppNotification[]
+  unread: number
+  isFollowing: (type: MediaType, id: number) => boolean
+  toggle: (card: CardLike) => Promise<void>
+  markAllRead: () => Promise<void>
+  dismiss: (id: number) => Promise<void>
+}
+
+const AlertsContext = createContext<AlertsValue | null>(null)
+const key = (t: MediaType, id: number) => `${t}:${id}`
+const POLL_MS = 2 * 60_000
+
+// Reminders ("tell me when this reaches OTT") and the notifications they produce. Both live in the signed-in user's account.
+export function AlertsProvider({ children }: { children: ReactNode }) {
+  const { user, openModal } = useAuth()
+  const { region } = useRegion()
+  const { toast } = useToast()
+  const [following, setFollowing] = useState<Set<string>>(new Set())
+  const [notifications, setNotifications] = useState<AppNotification[]>([])
+  const userId = user?.id ?? null
+
+  const refresh = useCallback(async () => {
+    if (!supabase || !userId) return
+    const [a, n] = await Promise.all([
+      supabase.from('alerts').select('media_type,tmdb_id'),
+      supabase.from('notifications').select('id,media_type,tmdb_id,title,poster,body,created_at,read_at').order('created_at', { ascending: false }).limit(30),
+    ])
+    if (!a.error) setFollowing(new Set((a.data ?? []).map((r) => key(r.media_type as MediaType, r.tmdb_id as number))))
+    if (!n.error) setNotifications((n.data ?? []) as AppNotification[])
+  }, [userId])
+
+  useEffect(() => {
+    if (!userId) {
+      setFollowing(new Set())
+      setNotifications([])
+      return
+    }
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), POLL_MS)
+    const onFocus = () => void refresh()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [userId, refresh])
+
+  const toggle = useCallback(
+    async (card: CardLike) => {
+      if (!supabase || !userId) {
+        toast('Sign in to get reminders when titles reach OTT.')
+        openModal()
+        return
+      }
+      const k = key(card.media_type, card.id)
+      const was = following.has(k)
+      setFollowing((prev) => {
+        const next = new Set(prev)
+        if (was) next.delete(k)
+        else next.add(k)
+        return next
+      })
+      const { error } = was
+        ? await supabase.from('alerts').delete().eq('media_type', card.media_type).eq('tmdb_id', card.id)
+        : await supabase.from('alerts').insert({ media_type: card.media_type, tmdb_id: card.id, region, title: card.title, poster: card.poster, year: card.year })
+      if (error) {
+        setFollowing((prev) => {
+          const next = new Set(prev)
+          if (was) next.add(k)
+          else next.delete(k)
+          return next
+        })
+        toast(error.message.includes('200') ? 'You can follow up to 200 titles.' : 'Could not update the reminder. Try again.', 'error')
+        return
+      }
+      toast(was ? 'Reminder removed.' : `We'll tell you when ${card.title} is streaming.`)
+    },
+    [userId, following, region, toast, openModal],
+  )
+
+  const markAllRead = useCallback(async () => {
+    if (!supabase || !userId) return
+    const now = new Date().toISOString()
+    setNotifications((list) => list.map((n) => (n.read_at ? n : { ...n, read_at: now })))
+    await supabase.from('notifications').update({ read_at: now }).is('read_at', null)
+  }, [userId])
+
+  const dismiss = useCallback(
+    async (id: number) => {
+      if (!supabase || !userId) return
+      setNotifications((list) => list.filter((n) => n.id !== id))
+      await supabase.from('notifications').delete().eq('id', id)
+    },
+    [userId],
+  )
+
+  const value = useMemo<AlertsValue>(
+    () => ({
+      notifications,
+      unread: notifications.filter((n) => !n.read_at).length,
+      isFollowing: (t, id) => following.has(key(t, id)),
+      toggle,
+      markAllRead,
+      dismiss,
+    }),
+    [notifications, following, toggle, markAllRead, dismiss],
+  )
+  return <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>
+}
+
+export function useAlerts(): AlertsValue {
+  const v = useContext(AlertsContext)
+  if (!v) throw new Error('useAlerts must be used inside AlertsProvider')
+  return v
+}

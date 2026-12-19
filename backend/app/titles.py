@@ -59,6 +59,18 @@ class TitleService:
             include_video_language="en,hi,te,ta,ml,kn,null",
         )
 
+    async def streaming_platforms(self, media_type: str, tmdb_id: int, region: str) -> list[str]:
+        """Platforms where TMDB (JustWatch data) lists the title as included with a subscription or free. Nothing is guessed."""
+        raw = await self.raw(media_type, tmdb_id)
+        data = ((raw.get("watch/providers") or {}).get("results") or {}).get(region) or {}
+        names: list[str] = []
+        for kind in ("flatrate", "free", "ads"):
+            for pr in data.get(kind, []):
+                name = canonical_provider(pr["provider_name"])
+                if name not in names:
+                    names.append(name)
+        return names
+
     # ---------- details ----------
     async def channel_logos(self, names: list[str]) -> dict[str, str | None]:
         """TMDB company logo per channel name. Only an exact (case-insensitive) name match is used, never a guess."""

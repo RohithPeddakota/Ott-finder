@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     omdb_api_key: str = ""
     watchmode_api_key: str = ""
     motn_api_key: str = ""
+    supabase_url: str = ""  # public project URL, used by the daily alert check
+    supabase_key: str = ""  # public publishable key; the job is authorised by job_token instead
+    job_token: str = ""  # shared secret for the alert-check database functions (Lambda environment only)
     default_region: str = "IN"
     cors_origins: str = "http://localhost:5173,https://ott-finder.embarko.app"
     cors_origin_regex: str | None = None  # e.g. Amplify preview hosts, whose address changes on every build
