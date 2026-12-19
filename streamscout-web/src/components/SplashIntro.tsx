@@ -24,8 +24,8 @@ export function SplashIntro() {
     } catch {
       /* ignore */
     }
-    const toOut = window.setTimeout(() => setPhase('out'), 2100)
-    const toDone = window.setTimeout(() => setPhase('done'), 2600)
+    const toOut = window.setTimeout(() => setPhase('out'), 4000)
+    const toDone = window.setTimeout(() => setPhase('done'), 4600)
     return () => {
       window.clearTimeout(toOut)
       window.clearTimeout(toDone)
@@ -42,7 +42,7 @@ export function SplashIntro() {
       </div>
       <div className="splash-word font-display">
         {WORD.split('').map((ch, i) => (
-          <span key={i} className={i >= 6 ? 'text-accent' : ''} style={{ animationDelay: `${0.75 + i * 0.05}s` }}>
+          <span key={i} className={i >= 6 ? 'text-accent' : ''} style={{ animationDelay: `${1.3 + i * 0.1}s` }}>
             {ch}
           </span>
         ))}
