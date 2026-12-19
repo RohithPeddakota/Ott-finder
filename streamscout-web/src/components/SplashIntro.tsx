@@ -34,8 +34,8 @@ export function SplashIntro() {
   if (phase === 'done') return null
   return (
     <div className={`splash ${phase === 'out' ? 'splash-out' : ''}`} role="presentation" aria-hidden onClick={() => setPhase('done')}>
-      <div className="splash-ring" />
       <div className="splash-tile">
+        <div className="splash-ring" />
         <svg viewBox="0 0 24 24" className="splash-play" fill="currentColor">
           <path d="M7 4.5v15l13-7.5z" />
         </svg>
