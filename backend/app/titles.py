@@ -59,6 +59,21 @@ class TitleService:
             include_video_language="en,hi,te,ta,ml,kn,null",
         )
 
+    async def release_notice(self, media_type: str, tmdb_id: int, region: str) -> str | None:
+        """Plain notice for a followed title whose release date has arrived but that no platform lists yet. It states only the
+        date TMDB has (series premiere, or a movie's digital release date) and never claims a platform. None while the date is
+        missing or still in the future."""
+        if media_type == "movie":
+            day = await self.catalog._digital_date(tmdb_id, region)
+            lead = "Digital release date reached"
+        else:
+            raw = await self.raw(media_type, tmdb_id)
+            day = (raw.get("first_air_date") or "")[:10] or None
+            lead = "Premiered"
+        if not day or day > date.today().isoformat():
+            return None
+        return f"{lead} ({day}). No streaming platform is listed yet. We'll tell you when one is."
+
     async def streaming_platforms(self, media_type: str, tmdb_id: int, region: str) -> list[str]:
         """Platforms where TMDB (JustWatch data) lists the title as included with a subscription or free. Nothing is guessed."""
         raw = await self.raw(media_type, tmdb_id)

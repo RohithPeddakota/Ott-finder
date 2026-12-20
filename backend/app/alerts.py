@@ -31,32 +31,39 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
         return r.json()
 
     due: list[dict[str, Any]] = (await rpc("alerts_due", {}))[:limit]
-    summary: dict[str, Any] = {"checked": len(due), "announced": 0, "pushed": 0, "errors": 0}
+    summary: dict[str, Any] = {"checked": len(due), "announced": 0, "released": 0, "pushed": 0, "errors": 0}
     push_on = bool(settings.vapid_private_key)
     sem = asyncio.Semaphore(5)
+
+    async def ping(targets: list[dict[str, Any]], body: str, item: dict[str, Any]) -> None:
+        for t in targets:
+            payload = json.dumps({"title": t["title"], "body": body, "url": f"/title/{item['media_type']}/{item['tmdb_id']}", "icon": t.get("poster")}).encode()
+            outcome = await send_push(http, settings, t, payload)
+            if outcome == "ok":
+                summary["pushed"] += 1
+            elif outcome == "gone":
+                await rpc("push_drop", {"p_endpoint": t["endpoint"]})
 
     async def one(item: dict[str, Any]) -> None:
         async with sem:
             try:
+                key = {"p_media_type": item["media_type"], "p_tmdb_id": int(item["tmdb_id"]), "p_region": item["region"]}
                 platforms = await titles.streaming_platforms(item["media_type"], int(item["tmdb_id"]), item["region"])
                 if platforms:
                     targets: list[dict[str, Any]] = []
                     if push_on:  # who to ping, read before the alert is marked as sent
-                        targets = await rpc("push_targets", {"p_media_type": item["media_type"], "p_tmdb_id": int(item["tmdb_id"]), "p_region": item["region"]})
-                    await rpc(
-                        "alerts_deliver",
-                        {"p_media_type": item["media_type"], "p_tmdb_id": int(item["tmdb_id"]), "p_region": item["region"], "p_platforms": platforms},
-                    )
+                        targets = await rpc("push_targets", key)
+                    await rpc("alerts_deliver", {**key, "p_platforms": platforms})
                     summary["announced"] += 1
-                    for t in targets:
-                        payload = json.dumps(
-                            {"title": t["title"], "body": f"Now streaming on {', '.join(platforms[:4])}", "url": f"/title/{item['media_type']}/{item['tmdb_id']}", "icon": t.get("poster")}
-                        ).encode()
-                        outcome = await send_push(http, settings, t, payload)
-                        if outcome == "ok":
-                            summary["pushed"] += 1
-                        elif outcome == "gone":
-                            await rpc("push_drop", {"p_endpoint": t["endpoint"]})
+                    await ping(targets, "Now streaming on " + ", ".join(platforms[:4]), item)
+                elif not item.get("released"):
+                    # Release date reached but no platform lists it yet: say so once, without claiming a platform.
+                    notice = await titles.release_notice(item["media_type"], int(item["tmdb_id"]), item["region"])
+                    if notice:
+                        targets = await rpc("push_targets", {**key, "p_only_unreleased": True}) if push_on else []
+                        await rpc("alerts_release", {**key, "p_body": notice})
+                        summary["released"] += 1
+                        await ping(targets, notice, item)
             except Exception:  # one bad title must not stop the rest
                 log.exception("alert check failed for %s", item)
                 summary["errors"] += 1

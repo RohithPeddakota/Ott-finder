@@ -220,12 +220,15 @@ def test_alert_check_only_announces_real_platforms():
         async def streaming_platforms(self, media_type, tmdb_id, region):
             return ["Netflix"] if tmdb_id == 550 else []
 
+        async def release_notice(self, media_type, tmdb_id, region):
+            return None  # 551 has no date yet, so it stays quiet
+
     s = Settings(supabase_url="https://x.supabase.co", supabase_key="pk", job_token="tok")
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
             return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
     out = asyncio.run(go())
-    assert out == {"checked": 2, "announced": 1, "pushed": 0, "errors": 0}
+    assert out == {"checked": 2, "announced": 1, "released": 0, "pushed": 0, "errors": 0}
     delivered = [b for n, b in calls if n == "alerts_deliver"]
     assert len(delivered) == 1 and delivered[0]["p_tmdb_id"] == 550 and delivered[0]["p_platforms"] == ["Netflix"]
     assert all(b["p_token"] == "tok" for _, b in calls)
@@ -339,3 +342,43 @@ def test_latest_by_language_returns_real_cards(client):
 
 def test_latest_rejects_unknown_language(client):
     assert client.get("/api/latest/xx").status_code == 404
+
+
+def test_release_day_notice_is_sent_once_and_claims_no_platform():
+    import asyncio, json
+    import httpx
+    from app.alerts import run_alert_check
+    from app.config import Settings
+
+    calls: list[tuple[str, dict]] = []
+
+    def supa(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        name = request.url.path.rsplit("/", 1)[-1]
+        calls.append((name, body))
+        if name == "alerts_due":
+            return httpx.Response(200, json=[
+                {"media_type": "tv", "tmdb_id": 1, "region": "IN", "released": False},
+                {"media_type": "tv", "tmdb_id": 2, "region": "IN", "released": True},
+            ])
+        return httpx.Response(200, json=1)
+
+    class Titles:
+        async def streaming_platforms(self, media_type, tmdb_id, region):
+            return []
+
+        async def release_notice(self, media_type, tmdb_id, region):
+            return "Premiered (2026-12-20). No streaming platform is listed yet. We'll tell you when one is."
+
+    s = Settings(supabase_url="https://x.supabase.co", supabase_key="pk", job_token="tok")
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
+            return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
+
+    out = asyncio.run(go())
+    assert out["released"] == 1 and out["announced"] == 0 and out["errors"] == 0
+    sent = [b for n, b in calls if n == "alerts_release"]
+    assert len(sent) == 1 and sent[0]["p_tmdb_id"] == 1  # title 2 was already told
+    assert "No streaming platform is listed yet" in sent[0]["p_body"]
+    assert not [1 for n, _ in calls if n == "alerts_deliver"]
