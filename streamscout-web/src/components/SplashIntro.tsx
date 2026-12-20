@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
+import { createSplashSound, type SplashSound } from '../lib/splashSound'
 import { PosterBackdrop } from './PosterBackdrop'
 
 const KEY = 'ss:splash'
+const SOUND_KEY = 'ss:sound'
+const OUT_MS = 7600
+const DONE_MS = 8300
 const WORD = 'StreamScout'
 const TAGS = ['Movies', 'Web series', 'Where to watch', 'New on OTT', 'OTT alerts']
 
@@ -18,6 +23,8 @@ function shouldPlay(): boolean {
 // A short logo animation when the site opens. Plays once per visit and is skipped when the site's animation toggle is off. It deliberately does not follow the device's reduced-motion setting, so it still plays on phones with animations removed.
 export function SplashIntro() {
   const [phase, setPhase] = useState<'play' | 'out' | 'done'>(() => (shouldPlay() ? 'play' : 'done'))
+  const [sound, setSound] = useState<'on' | 'off' | 'ask'>('off')
+  const engine = useRef<SplashSound | null>(null)
   useEffect(() => {
     if (phase === 'done') return
     try {
@@ -25,16 +32,58 @@ export function SplashIntro() {
     } catch {
       /* ignore */
     }
-    const toOut = window.setTimeout(() => setPhase('out'), 4000)
-    const toDone = window.setTimeout(() => setPhase('done'), 4600)
+    let muted = false
+    try {
+      muted = localStorage.getItem(SOUND_KEY) === 'off'
+    } catch {
+      /* ignore */
+    }
+    if (!muted) {
+      const snd = createSplashSound()
+      engine.current = snd
+      if (snd?.canAutoplay) {
+        void snd.start()
+        setSound('on')
+      } else if (snd) setSound('ask') // browsers block sound until a tap, so offer a button
+    }
+    const toOut = window.setTimeout(() => setPhase('out'), OUT_MS)
+    const toDone = window.setTimeout(() => setPhase('done'), DONE_MS)
     return () => {
       window.clearTimeout(toOut)
       window.clearTimeout(toDone)
+      engine.current?.stop()
+      engine.current = null
     }
   }, [phase === 'done'])
   if (phase === 'done') return null
+  const toggleSound = async (e: React.MouseEvent) => {
+    e.stopPropagation() // do not skip the intro
+    if (sound === 'on') {
+      engine.current?.stop()
+      engine.current = null
+      setSound('off')
+      try {
+        localStorage.setItem(SOUND_KEY, 'off')
+      } catch {
+        /* ignore */
+      }
+      return
+    }
+    try {
+      localStorage.removeItem(SOUND_KEY)
+    } catch {
+      /* ignore */
+    }
+    engine.current ??= createSplashSound()
+    await engine.current?.start()
+    setSound(engine.current ? 'on' : 'off')
+  }
   return (
-    <div className={`splash ${phase === 'out' ? 'splash-out' : ''}`} role="presentation" aria-hidden onClick={() => setPhase('done')}>
+    <div className={`splash ${phase === 'out' ? 'splash-out' : ''}`} role="presentation" onClick={() => setPhase('done')}>
+      <button type="button" className="splash-sound" onClick={toggleSound} aria-label={sound === 'on' ? 'Turn music off' : 'Turn music on'}>
+        {sound === 'on' ? <Volume2 className="h-4 w-4" aria-hidden /> : <VolumeX className="h-4 w-4" aria-hidden />}
+        <span>{sound === 'on' ? 'Music on' : 'Music off'}</span>
+      </button>
       <PosterBackdrop />
       <div className="splash-tile">
         <div className="splash-ring" />
@@ -44,7 +93,7 @@ export function SplashIntro() {
       </div>
       <div className="splash-word font-display">
         {WORD.split('').map((ch, i) => (
-          <span key={i} className={i >= 6 ? 'text-accent' : ''} style={{ animationDelay: `${1.3 + i * 0.1}s` }}>
+          <span key={i} className={i >= 6 ? 'text-accent' : ''} style={{ animationDelay: `${2.2 + i * 0.16}s` }}>
             {ch}
           </span>
         ))}
@@ -52,7 +101,7 @@ export function SplashIntro() {
       <div className="splash-line" />
       <ul className="splash-tags" aria-hidden>
         {TAGS.map((t, i) => (
-          <li key={t} style={{ animationDelay: `${2.2 + i * 0.25}s` }}>
+          <li key={t} style={{ animationDelay: `${3.8 + i * 0.45}s` }}>
             {t}
           </li>
         ))}
