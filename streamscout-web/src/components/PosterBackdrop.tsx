@@ -1,22 +1,30 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useRegion } from '../context/RegionContext'
+import type { BrowseFilters } from '../lib/types'
 
 const COLS = 6
 const PER_COL = 6
 
-// Slowly drifting wall of real, currently popular posters from TMDB. Falls back to a soft glow if none load.
+const base: BrowseFilters = { q: '', type: 'movie', genre: '', language: '', country: '', provider: '', availability: '', year_from: '', year_to: '', min_imdb: '', sort: 'popularity', page: 1 }
+
+// Slowly drifting wall of real, popular Telugu and Tamil movie posters from TMDB. Falls back to a soft glow if none load.
 export function PosterBackdrop() {
   const { region } = useRegion()
-  const home = useQuery({ queryKey: ['home', region], queryFn: () => api.home(region), staleTime: 5 * 60_000, retry: 1 })
-  const posters = Array.from(
-    new Set(
-      Object.values(home.data?.sections ?? {})
-        .flatMap((s) => s.items ?? [])
-        .map((t) => t.poster)
-        .filter((p): p is string => !!p),
-    ),
-  )
+  const south = useQuery({
+    queryKey: ['south-posters', region],
+    queryFn: async () => {
+      const [te, ta] = await Promise.all([api.browse({ ...base, language: 'te' }, region), api.browse({ ...base, language: 'ta' }, region)])
+      const out: string[] = []
+      for (let i = 0; i < Math.max(te.results.length, ta.results.length); i++) {
+        for (const list of [te.results, ta.results]) if (list[i]?.poster) out.push(list[i].poster as string)
+      }
+      return out
+    },
+    staleTime: 30 * 60_000,
+    retry: 1,
+  })
+  const posters = Array.from(new Set(south.data ?? []))
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
       {posters.length >= COLS ? (
