@@ -223,7 +223,7 @@ onRetry={() => void (genres.isError ? genres.refetch() : items.refetch())}
 }
 // Latest movies per language, in this order (matches the API's list). Each row loads only when it nears the screen.
 const LANG_ROWS = [
-['te', 'Telugu'], ['ta', 'Tamil'], ['hi', 'Hindi'], ['ml', 'Malayalam'], ['kn', 'Kannada'], ['en', 'English'],
+['te', 'Telugu'], ['ta', 'Tamil'], ['hi', 'Hindi'], ['ml', 'Malayalam'], ['en', 'English'],
 ['bn', 'Bengali'], ['mr', 'Marathi'], ['pa', 'Punjabi'], ['ko', 'Korean'], ['ja', 'Japanese'],
 ] as const
 function LanguageRow({ code, name, region }: { code: string; name: string; region: string }) {
