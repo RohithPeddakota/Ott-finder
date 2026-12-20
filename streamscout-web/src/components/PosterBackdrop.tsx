@@ -20,14 +20,14 @@ export function PosterBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
       {posters.length >= COLS ? (
-        <div className="absolute -inset-x-24 -inset-y-32 grid -rotate-6 grid-cols-6 gap-3 opacity-70 saturate-125 sm:gap-4">
+        <div className="wall-wrap absolute -inset-x-24 -inset-y-32 grid -rotate-6 grid-cols-6 gap-3 opacity-80 sm:gap-4">
           {Array.from({ length: COLS }, (_, c) => {
             const col = Array.from({ length: PER_COL }, (_, r) => posters[(c * PER_COL + r * 5 + c) % posters.length])
             return (
               <div key={c} className="overflow-hidden">
                 <div className={`wall-col flex flex-col gap-3 sm:gap-4 ${c % 2 ? 'wall-up' : 'wall-down'}`} style={{ animationDuration: `${70 + c * 9}s` }}>
                   {[...col, ...col].map((src, i) => (
-                    <img key={i} src={src} alt="" loading="lazy" className="aspect-[2/3] w-full rounded-lg object-cover" />
+                    <img key={i} src={src} alt="" loading="eager" decoding="async" className="aspect-[2/3] w-full rounded-lg object-cover" />
                   ))}
                 </div>
               </div>

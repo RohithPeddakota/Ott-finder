@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { PosterBackdrop } from './PosterBackdrop'
 
 const KEY = 'ss:splash'
 const WORD = 'StreamScout'
+const TAGS = ['Movies', 'Web series', 'Where to watch', 'New on OTT']
 
 function shouldPlay(): boolean {
   try {
@@ -33,6 +35,7 @@ export function SplashIntro() {
   if (phase === 'done') return null
   return (
     <div className={`splash ${phase === 'out' ? 'splash-out' : ''}`} role="presentation" aria-hidden onClick={() => setPhase('done')}>
+      <PosterBackdrop />
       <div className="splash-tile">
         <div className="splash-ring" />
         <svg viewBox="0 0 24 24" className="splash-play" fill="currentColor">
@@ -47,6 +50,27 @@ export function SplashIntro() {
         ))}
       </div>
       <div className="splash-line" />
+      <ul className="splash-tags" aria-hidden>
+        {TAGS.map((t, i) => (
+          <li key={t} style={{ animationDelay: `${2.2 + i * 0.25}s` }}>
+            {t}
+          </li>
+        ))}
+      </ul>
+      <div className="splash-made">
+        Made in India
+        <svg viewBox="0 0 30 20" className="splash-flag h-4 w-6 rounded-[3px] shadow" aria-label="India flag" role="img">
+          <rect width="30" height="7" fill="#FF9933" />
+          <rect y="7" width="30" height="6" fill="#fff" />
+          <rect y="13" width="30" height="7" fill="#138808" />
+          <g className="splash-chakra" stroke="#000080" strokeWidth=".25">
+            <circle cx="15" cy="10" r="2.6" fill="none" strokeWidth=".6" />
+            {Array.from({ length: 12 }, (_, i) => (
+              <line key={i} x1="15" y1="10" x2={15 + 2.6 * Math.cos((i * Math.PI) / 6)} y2={10 + 2.6 * Math.sin((i * Math.PI) / 6)} />
+            ))}
+          </g>
+        </svg>
+      </div>
     </div>
   )
 }

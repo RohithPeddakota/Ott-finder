@@ -98,6 +98,9 @@ a:hover .logo-play { transform: translateX(1.5px); }
 .splash-word { display: flex; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
 .splash-word span { opacity: 0; transform: translateY(10px); animation: splash-letter .7s ease-out forwards; }
 .splash-line { height: 3px; width: 0; border-radius: 3px; background: rgb(var(--c-accent)); animation: splash-line 1.6s ease-in-out 1.9s forwards; }
+.splash-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; max-width: 22rem; padding: 0 1rem; margin-top: .4rem; }
+.splash-tags li { opacity: 0; transform: translateY(8px); animation: splash-letter .6s ease-out forwards; border: 1px solid rgb(var(--c-line)); background: rgb(var(--c-surface) / .85); border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; font-weight: 600; }
+.splash-made { position: absolute; bottom: max(1.5rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .5rem; font-size: .85rem; font-weight: 600; color: rgb(var(--c-fg)); opacity: 0; animation: splash-letter .7s ease-out 2.6s forwards; }
 @keyframes splash-pop { 0% { transform: scale(.4) rotate(-18deg); opacity: 0; } 65% { transform: scale(1.12) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
 @keyframes splash-arrow { 0% { transform: translateX(-14px); opacity: 0; } 100% { transform: translateX(1px); opacity: 1; } }
 @keyframes splash-ring { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.6); opacity: 0; } }
@@ -110,3 +113,24 @@ a:hover .logo-play { transform: translateX(1.5px); }
 @keyframes wall-scroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 html[data-motion='off'] .wall-col { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .wall-col { animation: none; } }
+
+/* Splash polish: only transform and opacity are animated (GPU friendly), with soft easing, so it stays smooth on phones. */
+.splash { will-change: opacity; contain: layout paint; transition: opacity .6s cubic-bezier(.4, 0, .2, 1); }
+.splash > * { backface-visibility: hidden; }
+.splash-tile, .splash-ring, .splash-play, .splash-word span, .splash-tags li, .splash-made, .splash-line { will-change: transform, opacity; }
+.splash-tile { animation: splash-pop 1.3s cubic-bezier(.22, 1.1, .36, 1) both; box-shadow: 0 10px 40px rgb(var(--c-accent) / .35); }
+.splash-word span { transform: translate3d(0, 14px, 0); animation: splash-rise .8s cubic-bezier(.22, 1, .36, 1) forwards; }
+.splash-line { width: 7.5rem; transform: scaleX(0); transform-origin: center; animation: splash-sweep 1.4s cubic-bezier(.65, 0, .35, 1) 1.9s forwards; }
+.splash-tags li { transform: translate3d(0, 12px, 0) scale(.96); animation: splash-rise-s .7s cubic-bezier(.22, 1, .36, 1) forwards; backdrop-filter: none; }
+.splash-made { transform: translate3d(0, 10px, 0); animation: splash-rise 0.9s cubic-bezier(.22, 1, .36, 1) 2.7s forwards; text-shadow: 0 1px 12px rgb(var(--c-bg)); }
+.splash-flag { opacity: 0; animation: splash-flag .9s cubic-bezier(.22, 1, .36, 1) 2.9s forwards; transform-origin: left center; }
+.splash-chakra { transform-box: fill-box; transform-origin: center; animation: splash-spin 6s linear 3s infinite; }
+@keyframes splash-rise { to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes splash-rise-s { to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes splash-sweep { to { transform: scaleX(1); } }
+@keyframes splash-flag { 0% { opacity: 0; transform: scale(.6) rotate(-8deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes splash-spin { to { transform: rotate(360deg); } }
+@keyframes wall-fade { from { opacity: 0; } to { opacity: 1; } }
+.wall-wrap { animation: wall-fade 1.2s ease-out both; contain: paint; }
+.wall-col { transform: translate3d(0, 0, 0); }
+@keyframes wall-scroll { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -50%, 0); } }
