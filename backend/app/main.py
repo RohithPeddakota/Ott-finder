@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from .catalog import BrowseQuery, CatalogService, parse_seeds
 from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .config import Settings, get_settings
-from .constants import LANGUAGES
+from .constants import HOME_LANGUAGES, LANGUAGES
 from .errors import ApiError
 from .schemas import (
     Availability,
@@ -27,7 +27,6 @@ from .schemas import (
     Provider,
     Ratings,
     ScheduleResponse,
-    SpotlightResponse,
     Suggestion,
     TitleCard,
     TitleDetail,
@@ -126,9 +125,11 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def home(svc: Svc, region: RegionQ = None) -> HomeResponse:
         return await svc.catalog.home(region_of(svc, region))
 
-    @app.get("/api/spotlight", response_model=SpotlightResponse)
-    async def spotlight(svc: Svc, region: RegionQ = None) -> SpotlightResponse:
-        return await svc.catalog.spotlight(region_of(svc, region))
+    @app.get("/api/latest/{lang}", response_model=list[TitleCard])
+    async def latest(svc: Svc, lang: str, region: RegionQ = None) -> list[TitleCard]:
+        if lang not in HOME_LANGUAGES:
+            raise ApiError("unknown_language", "That language is not available.", 404)
+        return await svc.catalog.latest_in_language(lang, region_of(svc, region))
 
     @app.get("/api/schedule", response_model=ScheduleResponse)
     async def schedule(svc: Svc, region: RegionQ = None) -> ScheduleResponse:

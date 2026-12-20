@@ -221,19 +221,41 @@ onRetry={() => void (genres.isError ? genres.refetch() : items.refetch())}
 </section>
 )
 }
-function Spotlight({ region }: { region: string }) {
-const q = useQuery({ queryKey: ['spotlight', region], queryFn: () => api.spotlight(region), staleTime: 15 * 60_000 })
-const rows = [
-{ title: 'Vijay: latest movies', items: q.data?.vijay },
-{ title: 'Rajinikanth: latest movies', items: q.data?.rajinikanth },
-{ title: 'Latest Telugu movies', subtitle: 'Released in the last 4 months', items: q.data?.telugu, viewAllHref: '/browse?type=movie&language=te&sort=newest' },
-]
+// Latest movies per language, in this order (matches the API's list). Each row loads only when it nears the screen.
+const LANG_ROWS = [
+['te', 'Telugu'], ['ta', 'Tamil'], ['hi', 'Hindi'], ['ml', 'Malayalam'], ['kn', 'Kannada'], ['en', 'English'],
+['bn', 'Bengali'], ['mr', 'Marathi'], ['pa', 'Punjabi'], ['ko', 'Korean'], ['ja', 'Japanese'],
+] as const
+function LanguageRow({ code, name, region }: { code: string; name: string; region: string }) {
+const holder = useRef<HTMLDivElement>(null)
+const [near, setNear] = useState(typeof IntersectionObserver === 'undefined')
+useEffect(() => {
+const el = holder.current
+if (!el || near) return
+const io = new IntersectionObserver(([e]) => {
+if (e?.isIntersecting) {
+setNear(true)
+io.disconnect()
+}
+}, { rootMargin: '400px 0px' })
+io.observe(el)
+return () => io.disconnect()
+}, [near])
+const q = useQuery({ queryKey: ['latest', code, region], queryFn: () => api.latest(code, region), enabled: near, staleTime: 5 * 60_000, refetchOnMount: 'always' })
+// A language with nothing released lately simply has no row.
+if (q.isSuccess && q.data.length === 0) return null
 return (
-<>
-{rows.map((r) => (
-<Row key={r.title} title={r.title} subtitle={r.subtitle} viewAllHref={r.viewAllHref} items={r.items} loading={q.isPending} error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} />
-))}
-</>
+<div ref={holder}>
+<Row
+title={`Latest ${name} movies`}
+subtitle="Released in the last 90 days"
+viewAllHref={`/browse?type=movie&language=${code}&sort=newest`}
+items={q.data}
+loading={!near || q.isPending}
+error={q.isError ? q.error : undefined}
+onRetry={() => void q.refetch()}
+/>
+</div>
 )
 }
 
@@ -262,8 +284,10 @@ return (
 <>
 <Row large title="Trending Movies" viewAllHref="/browse?type=movie&sort=popularity" {...common('trending_movies')} />
 <Row large title="Trending Web Series" viewAllHref="/browse?type=tv&sort=popularity" {...common('trending_series')} />
-<Spotlight region={region} />
 <Row title="Popular on OTT Today" subtitle={`Most-watched titles streaming in ${region}`} {...common('popular_on_ott')} />
+{LANG_ROWS.map(([code, name]) => (
+<LanguageRow key={code} code={code} name={name} region={region} />
+))}
 <Personalized />
 <TasteRows />
 <Row title="Top Rated Movies" viewAllHref="/browse?type=movie&sort=rating" {...common('top_rated_movies')} />

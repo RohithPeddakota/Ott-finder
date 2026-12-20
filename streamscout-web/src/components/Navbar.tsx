@@ -40,7 +40,7 @@ return want ? params.get('type') === want : !end || !params.get('type')
 return (
 <>
 <header className="glass-bar sticky top-0 z-40 border-b border-line/60">
-<div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
+<div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
 <Logo />
 <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Primary">
 {links.map((l) => (
@@ -57,7 +57,7 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 </NavLink>
 ))}
 </nav>
-<div className="ml-auto flex items-center gap-2">
+<div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
 <span className="hidden rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-muted sm:inline" title="Region used for OTT availability">
 {region}
 </span>
@@ -65,7 +65,9 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 <Bookmark className="h-4 w-4" aria-hidden />
 </Link>
 {user && <NotificationBell />}
+<span className="hidden sm:inline-flex">
 <MotionToggle />
+</span>
 <button type="button" onClick={toggle} className="btn-ghost !p-2" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>
 {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
 </button>
@@ -79,8 +81,8 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 </button>
 </>
 ) : (
-<button type="button" onClick={openModal} className="btn-primary">
-<User className="h-4 w-4" aria-hidden /> <span>Sign in</span>
+<button type="button" onClick={openModal} className="btn-primary max-sm:!px-2.5" aria-label="Sign in">
+<User className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Sign in</span>
 </button>
 )}
 <button type="button" onClick={() => setSearchOpen(true)} className="btn-ghost !p-2" aria-label="Search movies and web series">

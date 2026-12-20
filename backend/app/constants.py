@@ -18,6 +18,10 @@ LANGUAGES = [
     {"code": "es", "name": "Spanish"},
     {"code": "fr", "name": "French"},
 ]
+# Languages shown as "latest movies" rows on the home page, in this order, with a minimum vote count that keeps
+# unrated placeholder entries out (bigger industries need a higher bar).
+HOME_LANGUAGES = ["te", "ta", "hi", "ml", "kn", "en", "bn", "mr", "pa", "ko", "ja"]
+HOME_MIN_VOTES = {"en": 30, "hi": 5, "ko": 5, "ja": 5}
 LANGUAGE_NAMES = {lang["code"]: lang["name"] for lang in LANGUAGES} | {
     "gu": "Gujarati",
     "ur": "Urdu",

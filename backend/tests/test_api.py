@@ -330,9 +330,12 @@ def test_schedule_recent_items_carry_real_platforms(client):
     assert [p["name"] for p in item["platforms"]] == ["Netflix"]
 
 
-def test_spotlight_returns_real_cards(client):
-    body = client.get("/api/spotlight?region=IN").json()
-    assert set(body) >= {"vijay", "rajinikanth", "telugu"}
-    assert body["errors"] == []
-    for key in ("vijay", "rajinikanth", "telugu"):
-        assert all(c["poster"] and c["media_type"] == "movie" for c in body[key])
+def test_latest_by_language_returns_real_cards(client):
+    for lang in ("te", "hi", "ko"):
+        rows = client.get(f"/api/latest/{lang}?region=IN").json()
+        assert isinstance(rows, list)
+        assert all(c["poster"] and c["media_type"] == "movie" for c in rows)
+
+
+def test_latest_rejects_unknown_language(client):
+    assert client.get("/api/latest/xx").status_code == 404

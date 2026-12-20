@@ -147,3 +147,10 @@ html[data-motion='off'] .wall-col { animation: none !important; }
 .splash-flag { animation-duration: 1.2s; animation-delay: 5.3s; }
 .splash-chakra { animation-delay: 5.5s; animation-duration: 8s; }
 .wall-wrap { animation-duration: 2s; }
+
+/* Fit the screen: no sideways scrolling, no automatic text resizing, and form fields at 16px on phones so iOS and Android browsers do not zoom in when you tap them. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { max-width: 100%; overflow-x: clip; }
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { font-size: 16px !important; }
+}
