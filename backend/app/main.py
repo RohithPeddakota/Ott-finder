@@ -1,3 +1,5 @@
+import asyncio
+import json
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -16,6 +18,7 @@ from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .config import Settings, get_settings
 from .constants import HOME_LANGUAGES, LANGUAGES
 from .errors import ApiError
+from .push import send_push
 from .schemas import (
     Availability,
     BrowseResponse,
@@ -63,6 +66,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             transport=transport,
             headers={"User-Agent": "OTT-Finder/1.0"},
         )
+        app.state.http = http
         tmdb, omdb, wm = TMDBClient(settings, http), OMDbClient(settings, http), WatchmodeClient(settings, http)
         catalog = CatalogService(tmdb, omdb, settings.default_region)
         app.state.services = Services(settings, tmdb, omdb, wm, catalog, TitleService(tmdb, omdb, wm, catalog, MotnClient(settings, http)))
@@ -130,6 +134,34 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         if lang not in HOME_LANGUAGES:
             raise ApiError("unknown_language", "That language is not available.", 404)
         return await svc.catalog.latest_in_language(lang, region_of(svc, region))
+
+    @app.post("/api/push/test")
+    async def push_test(request: Request, svc: Svc, delay: Annotated[int, Query(ge=0, le=12)] = 0) -> dict[str, int]:
+        """Sends a real test notification to the signed-in user's own registered devices (through Google's or Apple's push
+        service), so a person can check that alerts reach their phone. The user's own login token is passed to Supabase, whose
+        row rules only return that user's devices."""
+        s = svc.settings
+        auth = request.headers.get("authorization", "")
+        if not auth.lower().startswith("bearer ") or not (s.supabase_url and s.supabase_key and s.vapid_private_key):
+            raise ApiError("unauthorized", "Sign in to send a test notification.", 401)
+        http: httpx.AsyncClient = request.app.state.http
+        r = await http.get(
+            f"{s.supabase_url.rstrip('/')}/rest/v1/push_subscriptions",
+            params={"select": "endpoint,p256dh,auth"},
+            headers={"apikey": s.supabase_key, "Authorization": auth},
+        )
+        if r.status_code in (401, 403):
+            raise ApiError("unauthorized", "Sign in again to send a test notification.", 401)
+        r.raise_for_status()
+        subs = r.json()
+        if delay:
+            await asyncio.sleep(delay)  # lets the person close the site first, which is the case that matters
+        payload = json.dumps({"title": "StreamScout test", "body": "Phone alerts are working on this device.", "url": "/"}).encode()
+        out = {"devices": len(subs), "delivered": 0, "gone": 0, "failed": 0}
+        for sub in subs:
+            outcome = await send_push(http, s, sub, payload)
+            out["delivered" if outcome == "ok" else "gone" if outcome == "gone" else "failed"] += 1
+        return out
 
     @app.get("/api/schedule", response_model=ScheduleResponse)
     async def schedule(svc: Svc, region: RegionQ = None) -> ScheduleResponse:

@@ -1,4 +1,4 @@
-import { VAPID_PUBLIC_KEY } from '../config'
+import { API_BASE, VAPID_PUBLIC_KEY } from '../config'
 import { supabase } from './supabase'
 
 export type PushState = 'unsupported' | 'denied' | 'off' | 'on'
@@ -52,4 +52,20 @@ export async function disablePush(): Promise<void> {
   if (!sub) return
   if (supabase) await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
   await sub.unsubscribe()
+}
+
+export interface PushTestResult {
+  devices: number
+  delivered: number
+  gone: number
+  failed: number
+}
+
+/** Asks the server to send a real test notification to this account's devices, optionally after a short wait so the site can be closed first. */
+export async function sendTestPush(delaySeconds: number): Promise<PushTestResult> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token
+  if (!token) throw new Error('Sign in again to send a test notification.')
+  const res = await fetch(`${API_BASE}/push/test?delay=${delaySeconds}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error('The test could not be sent. Try again.')
+  return (await res.json()) as PushTestResult
 }

@@ -34,7 +34,7 @@ def build_request(settings: Settings, sub: dict[str, Any], payload: bytes) -> tu
         auth_secret=_b64d(sub["auth"]),
         version="aes128gcm",
     )
-    headers.update({"Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "86400", "Urgency": "normal"})
+    headers.update({"Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": "86400", "Urgency": "high"})
     return headers, body
 
 

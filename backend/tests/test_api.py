@@ -382,3 +382,42 @@ def test_release_day_notice_is_sent_once_and_claims_no_platform():
     assert len(sent) == 1 and sent[0]["p_tmdb_id"] == 1  # title 2 was already told
     assert "No streaming platform is listed yet" in sent[0]["p_body"]
     assert not [1 for n, _ in calls if n == "alerts_deliver"]
+
+
+def test_push_test_sends_to_the_signed_in_users_devices_only(monkeypatch):
+    import base64
+
+    from cryptography.hazmat.primitives import serialization as ser
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from fastapi.testclient import TestClient
+    from py_vapid import Vapid
+
+    def b64(b: bytes) -> str:
+        return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+    v = Vapid()
+    v.generate_keys()
+    pub = b64(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(ser.Encoding.X962, ser.PublicFormat.UncompressedPoint))
+    subs = [{"endpoint": "https://push.example/a", "p256dh": pub, "auth": b64(b"0123456789abcdef")}]
+    seen: dict = {}
+
+    def web(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "x.supabase.co":
+            seen["auth"] = request.headers.get("authorization")
+            return httpx.Response(200, json=subs)
+        if request.url.host == "push.example":
+            seen["urgency"] = request.headers.get("urgency")
+            return httpx.Response(201)
+        return httpx.Response(404)
+
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "pk")
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", b64(v.private_key.private_numbers().private_value.to_bytes(32, "big")))
+    monkeypatch.setenv("TMDB_API_KEY", "k")
+    config.get_settings.cache_clear()
+    with TestClient(create_app(httpx.MockTransport(web))) as c:
+        assert c.post("/api/push/test").status_code == 401  # no login token
+        r = c.post("/api/push/test", headers={"Authorization": "Bearer user-jwt"})
+        assert r.json() == {"devices": 1, "delivered": 1, "gone": 0, "failed": 0}
+        assert seen["auth"] == "Bearer user-jwt" and seen["urgency"] == "high"
+    config.get_settings.cache_clear()

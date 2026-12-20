@@ -209,9 +209,9 @@ return (
 <section className="card-surface space-y-4 p-5" aria-labelledby="where-h">
 <div className="flex flex-wrap items-center justify-between gap-3">
 <h2 id="where-h" className="text-lg font-bold">Where to watch</h2>
-<label className="flex items-center gap-2 text-xs text-muted">
+<label className="flex min-w-0 max-w-full items-center gap-2 text-xs text-muted">
 Region
-<select className="input !w-auto !py-1.5" value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region for availability">
+<select className="input min-w-0 max-w-full !w-auto !py-1.5" value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region for availability">
 {regionOptions.map((c) => (
 <option key={c.code} value={c.code}>
 {c.name}
@@ -250,7 +250,7 @@ Our availability sources didn&apos;t respond. Please try again in a moment.
 <label className="flex flex-wrap items-center gap-2 text-sm">
 <Globe2 className="h-4 w-4 text-accent" aria-hidden />
 <span className="font-semibold">Watch in your language</span>
-<select className="input !w-auto !py-1.5" value={activeLang} onChange={(e) => pickLang(e.target.value)} aria-label="Preferred audio language">
+<select className="input min-w-0 max-w-full !w-auto !py-1.5" value={activeLang} onChange={(e) => pickLang(e.target.value)} aria-label="Preferred audio language">
 <option value="">Any language</option>
 {audioLangs.map((l) => (
 <option key={l} value={l}>

@@ -32,7 +32,7 @@ function DetailSkeleton() {
 return (
 <div aria-busy="true" aria-label="Loading title">
 <div className="skeleton h-72 !rounded-none sm:h-96" />
-<div className="mx-auto -mt-32 grid max-w-7xl gap-6 px-4 sm:px-6 md:grid-cols-[16rem_1fr]">
+<div className="mx-auto -mt-32 grid max-w-7xl grid-cols-1 gap-6 px-4 sm:px-6 md:grid-cols-[16rem_minmax(0,1fr)] [&>*]:min-w-0">
 <div className="skeleton aspect-[2/3] w-44 md:w-full" />
 <div className="space-y-3 pt-24">
 <div className="skeleton h-9 w-2/3" />
@@ -65,7 +65,7 @@ return (
 <img src={d.backdrop} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-40" fetchPriority="high" />
 ) : null}
 <div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/85 to-bg/40" />
-<div className="mx-auto grid max-w-7xl gap-6 px-4 pb-8 pt-10 sm:px-6 sm:pt-14 md:grid-cols-[16rem_1fr] md:gap-8">
+<div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 pb-8 pt-10 sm:px-6 sm:pt-14 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-8 [&>*]:min-w-0">
 <Poster src={d.poster} alt={`${d.title} poster`} className="w-40 shadow-card md:w-full [animation:pop-in_.6s_.05s_cubic-bezier(.2,.9,.3,1.15)_backwards]" />
 <div className="space-y-4">
 <div>
@@ -126,7 +126,7 @@ Trailer on YouTube <ExternalLink className="h-3.5 w-3.5" aria-hidden />
 </div>
 </div>
 <div className="mx-auto max-w-7xl space-y-10 px-4 pb-4 sm:px-6">
-<div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
+<div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] [&>*]:min-w-0">
 <AvailabilityPanel type={d.media_type} id={d.id} title={d.title} />
 <RatingsPanel type={d.media_type} id={d.id} />
 </div>

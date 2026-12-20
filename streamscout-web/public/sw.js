@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
   const body = typeof data.body === 'string' ? data.body.slice(0, 200) : ''
   const url = typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//') ? data.url : '/'
   const icon = typeof data.icon === 'string' && data.icon.startsWith('https://image.tmdb.org/') ? data.icon : '/favicon.svg'
-  event.waitUntil(self.registration.showNotification(title, { body, icon, badge: '/favicon.svg', data: { url }, tag: url }))
+  event.waitUntil(self.registration.showNotification(title, { body, icon, badge: '/favicon.svg', data: { url }, tag: url, renotify: true }))
 })
 
 self.addEventListener('notificationclick', (event) => {

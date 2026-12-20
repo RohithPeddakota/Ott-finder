@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { disablePush, enablePush, pushState, type PushState } from '../lib/push'
+import { disablePush, enablePush, pushState, sendTestPush, type PushState } from '../lib/push'
 import { supabase } from '../lib/supabase'
 import type { CardLike, MediaType } from '../lib/types'
 import { useAuth } from '../context/AuthContext'
@@ -27,6 +27,7 @@ interface AlertsValue {
   push: PushState
   enablePhoneAlerts: () => Promise<void>
   disablePhoneAlerts: () => Promise<void>
+  testPhoneAlerts: (delaySeconds: number) => Promise<void>
 }
 
 const AlertsContext = createContext<AlertsValue | null>(null)
@@ -56,6 +57,19 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       toast('Could not turn on phone alerts. Try again.', 'error')
     }
   }, [toast])
+  const testPhoneAlerts = useCallback(
+    async (delaySeconds: number) => {
+      try {
+        const r = await sendTestPush(delaySeconds)
+        if (r.devices === 0) toast('No device is saved for this account. Turn on phone alerts first.', 'error')
+        else if (r.delivered === 0) toast('Google did not accept the test. Turn phone alerts off and on again.', 'error')
+        else toast(`Test sent to ${r.delivered} device${r.delivered > 1 ? 's' : ''}.`)
+      } catch (e) {
+        toast(e instanceof Error ? e.message : 'The test could not be sent.', 'error')
+      }
+    },
+    [toast],
+  )
   const disablePhoneAlerts = useCallback(async () => {
     try {
       await disablePush()
@@ -161,8 +175,9 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       push,
       enablePhoneAlerts,
       disablePhoneAlerts,
+      testPhoneAlerts,
     }),
-    [notifications, following, toggle, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts],
+    [notifications, following, toggle, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts, testPhoneAlerts],
   )
   return <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>
 }

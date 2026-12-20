@@ -12,7 +12,8 @@ function ago(iso: string): string {
 }
 
 export function NotificationBell() {
-  const { notifications, unread, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts } = useAlerts()
+  const { notifications, unread, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts, testPhoneAlerts } = useAlerts()
+  const [testing, setTesting] = useState(false)
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -80,11 +81,25 @@ export function NotificationBell() {
               {push === 'denied' ? (
                 <p>Phone alerts are blocked. Allow notifications for this site in your browser settings to turn them on.</p>
               ) : push === 'on' ? (
-                <div className="flex items-center justify-between gap-2">
-                  <span>Phone alerts are on for this device.</span>
-                  <button type="button" onClick={() => void disablePhoneAlerts()} className="font-semibold text-accent hover:underline">
-                    Turn off
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Phone alerts are on for this device.</span>
+                    <button type="button" onClick={() => void disablePhoneAlerts()} className="font-semibold text-accent hover:underline">
+                      Turn off
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={testing}
+                    onClick={() => {
+                      setTesting(true)
+                      void testPhoneAlerts(10).finally(() => setTesting(false))
+                    }}
+                    className="btn-ghost w-full !py-1.5 text-sm"
+                  >
+                    {testing ? 'Sending in 10 seconds. Close the site now.' : 'Send a test notification'}
                   </button>
+                  <p>Tap the button, then close the site or lock your phone. A test notification should arrive within a few seconds.</p>
                 </div>
               ) : (
                 <button type="button" onClick={() => void enablePhoneAlerts()} className="btn-primary w-full !py-1.5 text-sm">
