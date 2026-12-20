@@ -99,6 +99,17 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       }
       const k = key(card.media_type, card.id)
       const was = following.has(k)
+      // Ask for notification permission right on the tap (browsers only allow it from a user action), once per session.
+      if (!was && push === 'off') {
+        let asked = false
+        try {
+          asked = sessionStorage.getItem('ss:push-asked') === '1'
+          sessionStorage.setItem('ss:push-asked', '1')
+        } catch {
+          /* storage unavailable: ask anyway */
+        }
+        if (!asked) void enablePhoneAlerts()
+      }
       setFollowing((prev) => {
         const next = new Set(prev)
         if (was) next.delete(k)
@@ -120,7 +131,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       }
       toast(was ? 'Reminder removed.' : `We'll tell you when ${card.title} is streaming.`)
     },
-    [userId, following, region, toast, openModal],
+    [userId, following, region, toast, openModal, push, enablePhoneAlerts],
   )
 
   const markAllRead = useCallback(async () => {
