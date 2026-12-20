@@ -79,7 +79,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_list,
         allow_origin_regex=settings.cors_origin_regex or None,
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
 

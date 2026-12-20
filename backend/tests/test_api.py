@@ -421,3 +421,13 @@ def test_push_test_sends_to_the_signed_in_users_devices_only(monkeypatch):
         assert r.json() == {"devices": 1, "delivered": 1, "gone": 0, "failed": 0}
         assert seen["auth"] == "Bearer user-jwt" and seen["urgency"] == "high"
     config.get_settings.cache_clear()
+
+
+def test_cors_preflight_allows_the_post_used_by_the_test_notification_button(client):
+    r = client.options(
+        "/api/push/test",
+        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization"},
+    )
+    assert r.status_code == 200
+    assert "POST" in r.headers["access-control-allow-methods"]
+    assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
