@@ -8,18 +8,32 @@ const PER_COL = 6
 
 const base: BrowseFilters = { q: '', type: 'movie', genre: '', language: '', country: '', provider: '', availability: '', year_from: '', year_to: '', min_imdb: '', sort: 'popularity', page: 1 }
 
-// Slowly drifting wall of real, popular Telugu and Tamil movie posters from TMDB. Falls back to a soft glow if none load.
+const VIJAY = 91547 // TMDB person ids (checked against the API: Vijay, Rajinikanth)
+const RAJINIKANTH = 91555
+
+const interleave = (lists: string[][]): string[] => {
+  const out: string[] = []
+  for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i++) for (const l of lists) if (l[i]) out.push(l[i])
+  return out
+}
+
+// Slowly drifting wall of real posters from TMDB: the latest Vijay and Rajinikanth films, the latest Telugu releases, and popular Telugu and Tamil movies. Falls back to a soft glow if none load.
 export function PosterBackdrop() {
   const { region } = useRegion()
   const south = useQuery({
-    queryKey: ['south-posters', region],
+    queryKey: ['south-posters-v2', region],
     queryFn: async () => {
-      const [te, ta] = await Promise.all([api.browse({ ...base, language: 'te' }, region), api.browse({ ...base, language: 'ta' }, region)])
-      const out: string[] = []
-      for (let i = 0; i < Math.max(te.results.length, ta.results.length); i++) {
-        for (const list of [te.results, ta.results]) if (list[i]?.poster) out.push(list[i].poster as string)
-      }
-      return out
+      const ok = <T extends { poster: string | null; media_type: string }>(l: T[]) => l.filter((t) => t.poster && t.media_type === 'movie').map((t) => t.poster as string)
+      const [vijay, rajini, teNew, tePop, taPop] = await Promise.all([
+        api.person(VIJAY).catch(() => null),
+        api.person(RAJINIKANTH).catch(() => null),
+        api.browse({ ...base, language: 'te', sort: 'newest' }, region).catch(() => null),
+        api.browse({ ...base, language: 'te' }, region).catch(() => null),
+        api.browse({ ...base, language: 'ta' }, region).catch(() => null),
+      ])
+      // Filmography comes newest first and can hold untitled or unreleased entries; only titles with a year and a poster are used.
+      const star = (p: typeof vijay) => ok((p?.filmography ?? []).filter((t) => t.year)).slice(0, 7)
+      return interleave([star(vijay), star(rajini), ok(teNew?.results ?? []).slice(0, 10), ok(tePop?.results ?? []), ok(taPop?.results ?? [])])
     },
     staleTime: 30 * 60_000,
     retry: 1,
