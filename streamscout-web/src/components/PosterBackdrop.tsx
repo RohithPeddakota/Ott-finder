@@ -47,7 +47,7 @@ export function PosterBackdrop() {
             const col = Array.from({ length: PER_COL }, (_, r) => posters[(c * PER_COL + r * 5 + c) % posters.length])
             return (
               <div key={c} className="overflow-hidden">
-                <div className={`wall-col flex flex-col gap-3 sm:gap-4 ${c % 2 ? 'wall-up' : 'wall-down'}`} style={{ animationDuration: `${70 + c * 9}s` }}>
+                <div className={`wall-col flex flex-col gap-3 sm:gap-4 ${c % 2 ? 'wall-up' : 'wall-down'}`} style={{ animationDuration: `${150 + c * 20}s` }}>
                   {[...col, ...col].map((src, i) => (
                     <img key={i} src={src} alt="" loading="eager" decoding="async" className="aspect-[2/3] w-full rounded-lg object-cover" />
                   ))}
