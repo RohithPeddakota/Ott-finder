@@ -1,6 +1,7 @@
 import { Bookmark, Clapperboard, Compass, CalendarClock, Home, LogOut, Moon, Radio, Sun, Tv, User } from 'lucide-react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
 import { LIVE_TV_ENABLED } from '../config'
+import { useAlerts } from '../context/AlertsContext'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
 import { useTheme } from '../context/ThemeContext'
@@ -22,6 +23,7 @@ const mobileLinks = [...links.filter((l) => l.label !== 'Browse'), { to: '/libra
 export function Navbar() {
 const { theme, toggle } = useTheme()
 const { user, openModal, signOut } = useAuth()
+const { push, disablePhoneAlerts } = useAlerts()
 const { region } = useRegion()
 const { search } = useLocation()
 const params = new URLSearchParams(search)
@@ -72,7 +74,7 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 <Link to="/profile" className="btn-ghost !px-3" title={user.email ?? 'Your profile'} aria-label="Your profile">
 <User className="h-4 w-4" aria-hidden /> <span className="hidden 2xl:inline">Profile</span>
 </Link>
-<button type="button" onClick={() => void signOut()} className="btn-ghost !px-3" title="Sign out" aria-label="Sign out">
+<button type="button" onClick={() => void (async () => { if (push === 'on') await disablePhoneAlerts().catch(() => undefined); await signOut() })()} className="btn-ghost !px-3" title="Sign out" aria-label="Sign out">
 <LogOut className="h-4 w-4" aria-hidden /> <span className="hidden 2xl:inline">Sign out</span>
 </button>
 </>

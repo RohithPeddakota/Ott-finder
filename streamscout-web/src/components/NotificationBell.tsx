@@ -12,7 +12,7 @@ function ago(iso: string): string {
 }
 
 export function NotificationBell() {
-  const { notifications, unread, markAllRead, dismiss } = useAlerts()
+  const { notifications, unread, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts } = useAlerts()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -74,6 +74,24 @@ export function NotificationBell() {
                 </li>
               ))}
             </ul>
+          )}
+          {push !== 'unsupported' && (
+            <div className="mt-2 border-t border-line px-2 pb-1 pt-2 text-xs text-muted">
+              {push === 'denied' ? (
+                <p>Phone alerts are blocked. Allow notifications for this site in your browser settings to turn them on.</p>
+              ) : push === 'on' ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span>Phone alerts are on for this device.</span>
+                  <button type="button" onClick={() => void disablePhoneAlerts()} className="font-semibold text-accent hover:underline">
+                    Turn off
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => void enablePhoneAlerts()} className="btn-primary w-full !py-1.5 text-sm">
+                  Get alerts on this device
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

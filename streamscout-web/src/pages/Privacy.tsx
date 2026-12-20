@@ -32,6 +32,9 @@ export default function Privacy() {
               <b>If you save titles or rate them:</b> the titles on your watchlist, favourites and recently viewed list, and the ratings you give. These are tied to your account.
             </li>
             <li>
+              <b>If you turn on phone alerts:</b> an address your browser gives us for sending you notifications, saved with your account. You can turn it off at any time in the notification bell, and signing out removes it.
+            </li>
+            <li>
               <b>When you search:</b> the search words and the time. They are not linked to you or your account. We use them to show trending searches.
             </li>
             <li>

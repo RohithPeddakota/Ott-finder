@@ -223,7 +223,90 @@ def test_alert_check_only_announces_real_platforms():
         async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
             return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
     out = asyncio.run(go())
-    assert out == {"checked": 2, "announced": 1, "errors": 0}
+    assert out == {"checked": 2, "announced": 1, "pushed": 0, "errors": 0}
     delivered = [b for n, b in calls if n == "alerts_deliver"]
     assert len(delivered) == 1 and delivered[0]["p_tmdb_id"] == 550 and delivered[0]["p_platforms"] == ["Netflix"]
     assert all(b["p_token"] == "tok" for _, b in calls)
+
+
+def test_push_message_is_encrypted_for_the_browser_and_signed():
+    import base64
+
+    import http_ece
+    from cryptography.hazmat.primitives import serialization as ser
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from py_vapid import Vapid
+
+    from app.config import Settings
+    from app.push import build_request
+
+    def b64(b: bytes) -> str:
+        return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+    v = Vapid()
+    v.generate_keys()
+    raw = v.private_key.private_numbers().private_value.to_bytes(32, "big")
+    receiver = ec.generate_private_key(ec.SECP256R1())
+    auth = b"0123456789abcdef"
+    sub = {
+        "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+        "p256dh": b64(receiver.public_key().public_bytes(ser.Encoding.X962, ser.PublicFormat.UncompressedPoint)),
+        "auth": b64(auth),
+    }
+    settings = Settings(vapid_private_key=b64(raw))
+    headers, body = build_request(settings, sub, b'{"title":"Hi"}')
+    assert headers["Content-Encoding"] == "aes128gcm" and headers["Authorization"].startswith("vapid t=")
+    assert http_ece.decrypt(body, private_key=receiver, auth_secret=auth, version="aes128gcm") == b'{"title":"Hi"}'
+
+
+def test_alert_check_pushes_and_drops_expired_subscriptions():
+    import asyncio
+    import base64
+
+    from cryptography.hazmat.primitives import serialization as ser
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from py_vapid import Vapid
+
+    from app.alerts import run_alert_check
+    from app.config import Settings
+
+    def b64(b: bytes) -> str:
+        return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+    v = Vapid()
+    v.generate_keys()
+    key = b64(v.private_key.private_numbers().private_value.to_bytes(32, "big"))
+    pub = b64(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(ser.Encoding.X962, ser.PublicFormat.UncompressedPoint))
+    targets = [
+        {"endpoint": "https://push.example/ok", "p256dh": pub, "auth": b64(b"0123456789abcdef"), "title": "Show", "poster": None},
+        {"endpoint": "https://push.example/gone", "p256dh": pub, "auth": b64(b"0123456789abcdef"), "title": "Show", "poster": None},
+    ]
+    called: list[str] = []
+
+    def web(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "push.example":
+            called.append(request.url.path)
+            return httpx.Response(410 if request.url.path == "/gone" else 201)
+        name = request.url.path.rsplit("/", 1)[-1]
+        body = json.loads(request.content)
+        if name == "alerts_due":
+            return httpx.Response(200, json=[{"media_type": "tv", "tmdb_id": 1, "region": "IN"}])
+        if name == "push_targets":
+            return httpx.Response(200, json=targets)
+        if name == "push_drop":
+            called.append("drop:" + body["p_endpoint"])
+        return httpx.Response(200, json=1)
+
+    class Titles:
+        async def streaming_platforms(self, *a):
+            return ["Netflix", "Prime Video"]
+
+    s = Settings(supabase_url="https://x.supabase.co", supabase_key="pk", job_token="tok", vapid_private_key=key)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(web)) as http:
+            return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
+
+    out = asyncio.run(go())
+    assert out["announced"] == 1 and out["pushed"] == 1 and out["errors"] == 0
+    assert "/ok" in called and "/gone" in called and "drop:https://push.example/gone" in called

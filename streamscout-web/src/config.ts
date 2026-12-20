@@ -24,3 +24,6 @@ export const LIVE_TV_ENABLED = false
 export const REQUIRE_LOGIN_FOR_AVAILABILITY = true
 // When true, signed-out visitors see only a sign-in page (except Terms and Privacy). Set to false to open the site to everyone.
 export const REQUIRE_LOGIN_TO_ENTER = false
+
+// Public half of the web push key. The private half lives only in the Lambda environment.
+export const VAPID_PUBLIC_KEY = 'BAyWkwf5Ms80Z1YTfJCKnRgeNrr8hzIdZEsFBLvwmGgGTKDdyS66M1CCnYNx1G4GQuSJwTf0EnjHHKAt6aoO2GE'

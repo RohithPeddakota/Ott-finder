@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { disablePush, enablePush, pushState, type PushState } from '../lib/push'
 import { supabase } from '../lib/supabase'
 import type { CardLike, MediaType } from '../lib/types'
 import { useAuth } from '../context/AuthContext'
@@ -23,6 +24,9 @@ interface AlertsValue {
   toggle: (card: CardLike) => Promise<void>
   markAllRead: () => Promise<void>
   dismiss: (id: number) => Promise<void>
+  push: PushState
+  enablePhoneAlerts: () => Promise<void>
+  disablePhoneAlerts: () => Promise<void>
 }
 
 const AlertsContext = createContext<AlertsValue | null>(null)
@@ -37,6 +41,28 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   const [following, setFollowing] = useState<Set<string>>(new Set())
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const userId = user?.id ?? null
+  const [push, setPush] = useState<PushState>('off')
+  useEffect(() => {
+    if (!userId) return
+    void pushState().then(setPush)
+  }, [userId])
+  const enablePhoneAlerts = useCallback(async () => {
+    try {
+      const next = await enablePush()
+      setPush(next)
+      if (next === 'on') toast('Phone alerts are on for this device.')
+      else if (next === 'denied') toast('Notifications are blocked in your browser settings.', 'error')
+    } catch {
+      toast('Could not turn on phone alerts. Try again.', 'error')
+    }
+  }, [toast])
+  const disablePhoneAlerts = useCallback(async () => {
+    try {
+      await disablePush()
+    } finally {
+      setPush(await pushState())
+    }
+  }, [])
 
   const refresh = useCallback(async () => {
     if (!supabase || !userId) return
@@ -121,8 +147,11 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       toggle,
       markAllRead,
       dismiss,
+      push,
+      enablePhoneAlerts,
+      disablePhoneAlerts,
     }),
-    [notifications, following, toggle, markAllRead, dismiss],
+    [notifications, following, toggle, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts],
   )
   return <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>
 }
