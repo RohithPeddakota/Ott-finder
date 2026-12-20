@@ -3,7 +3,7 @@ import { PosterBackdrop } from './PosterBackdrop'
 
 const KEY = 'ss:splash'
 const WORD = 'StreamScout'
-const TAGS = ['Movies', 'Web series', 'Where to watch', 'New on OTT']
+const TAGS = ['Movies', 'Web series', 'Where to watch', 'New on OTT', 'OTT alerts']
 
 function shouldPlay(): boolean {
   try {

@@ -98,7 +98,7 @@ a:hover .logo-play { transform: translateX(1.5px); }
 .splash-word { display: flex; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
 .splash-word span { opacity: 0; transform: translateY(10px); animation: splash-letter .7s ease-out forwards; }
 .splash-line { height: 3px; width: 0; border-radius: 3px; background: rgb(var(--c-accent)); animation: splash-line 1.6s ease-in-out 1.9s forwards; }
-.splash-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; max-width: 22rem; padding: 0 1rem; margin-top: .4rem; }
+.splash-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; max-width: 24rem; padding: 0 1rem; margin-top: .4rem; }
 .splash-tags li { opacity: 0; transform: translateY(8px); animation: splash-letter .6s ease-out forwards; border: 1px solid rgb(var(--c-line)); background: rgb(var(--c-surface) / .85); border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; font-weight: 600; }
 .splash-made { position: absolute; bottom: max(1.5rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .5rem; font-size: .85rem; font-weight: 600; color: rgb(var(--c-fg)); opacity: 0; animation: splash-letter .7s ease-out 2.6s forwards; }
 @keyframes splash-pop { 0% { transform: scale(.4) rotate(-18deg); opacity: 0; } 65% { transform: scale(1.12) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
