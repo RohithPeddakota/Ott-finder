@@ -11,36 +11,9 @@ import { TitleCard } from '../components/TitleCard'
 import { useAuth } from '../context/AuthContext'
 import { useLibrary, type LibraryItem } from '../context/LibraryContext'
 import { useToast } from '../context/ToastContext'
+import { AVATARS, AVATAR_KEY, IMAGE_KEY, announceAvatarChange, readAvatar, readImage } from '../lib/avatar'
 import { cn } from '../lib/utils'
 const PROVIDER_LABEL: Record<string, string> = { email: 'Email and password', google: 'Google', x: 'X', twitter: 'X' }
-const AVATARS = [
-'from-rose-500 to-orange-400',
-'from-violet-500 to-fuchsia-400',
-'from-sky-500 to-cyan-300',
-'from-emerald-500 to-lime-300',
-'from-amber-500 to-yellow-300',
-'from-indigo-500 to-blue-400',
-'from-pink-500 to-red-400',
-'from-teal-500 to-emerald-300',
-]
-const AVATAR_KEY = 'ss:avatar'
-const IMAGE_KEY = 'ss:avatar-title'
-function readImage(): TitleAvatar | null {
-try {
-const v = JSON.parse(localStorage.getItem(IMAGE_KEY) ?? 'null') as TitleAvatar | null
-return v && typeof v.title === 'string' && /^https:\/\/image\.tmdb\.org\//.test(v.url) ? v : null
-} catch {
-return null
-}
-}
-function readAvatar(): number {
-try {
-const n = Number(localStorage.getItem(AVATAR_KEY))
-return Number.isInteger(n) && n >= 0 && n < AVATARS.length ? n : 0
-} catch {
-return 0
-}
-}
 type Tab = 'overview' | 'account' | 'settings' | 'security'
 const TABS: Array<{ id: Tab; label: string; icon: typeof User }> = [
 { id: 'overview', label: 'Overview', icon: Bookmark },
@@ -132,6 +105,7 @@ localStorage.setItem(AVATAR_KEY, String(n))
 } catch {
 /* storage unavailable */
 }
+announceAvatarChange()
 }
 function pickImage(v: TitleAvatar | null) {
 setImage(v)
@@ -141,6 +115,7 @@ else localStorage.removeItem(IMAGE_KEY)
 } catch {
 /* storage unavailable */
 }
+announceAvatarChange()
 }
 function removeItem(i: LibraryItem) {
 void lib.remove(i.kind, i.media_type, i.id)

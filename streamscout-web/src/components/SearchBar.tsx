@@ -17,7 +17,7 @@ poster?: string | null
 href: string
 term?: string
 }
-export function SearchBar({ large = false, className }: { large?: boolean; className?: string }) {
+export function SearchBar({ large = false, className, autoFocus = false }: { large?: boolean; className?: string; autoFocus?: boolean }) {
 const navigate = useNavigate()
 const { region } = useRegion()
 const id = useId()
@@ -116,6 +116,7 @@ large ? 'h-14' : 'h-10',
 <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
 <input
 ref={inputRef}
+autoFocus={autoFocus}
 role="combobox"
 aria-expanded={open}
 aria-controls={listId}

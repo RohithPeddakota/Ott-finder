@@ -1,4 +1,5 @@
-import { Bookmark, Clapperboard, Compass, CalendarClock, Home, LogOut, Moon, Radio, Sun, Tv, User } from 'lucide-react'
+import { Bookmark, Clapperboard, Compass, CalendarClock, Home, LogOut, Moon, Radio, Search, Sun, Tv, User } from 'lucide-react'
+import { useState } from 'react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
 import { LIVE_TV_ENABLED } from '../config'
 import { useAlerts } from '../context/AlertsContext'
@@ -9,7 +10,8 @@ import { cn } from '../lib/utils'
 import { Logo } from './Logo'
 import { NotificationBell } from './NotificationBell'
 import { MotionToggle } from './MotionToggle'
-import { SearchBar } from './SearchBar'
+import { SearchOverlay } from './SearchOverlay'
+import { UserAvatar } from './UserAvatar'
 const allLinks = [
 { to: '/', label: 'Home', icon: Home, end: true },
 { to: '/browse?type=movie', label: 'Movies', icon: Clapperboard, end: false },
@@ -26,6 +28,7 @@ const { user, openModal, signOut } = useAuth()
 const { push, disablePhoneAlerts } = useAlerts()
 const { region } = useRegion()
 const { search } = useLocation()
+const [searchOpen, setSearchOpen] = useState(false)
 const params = new URLSearchParams(search)
 // Highlight Movies / Series / Browse based on the current ?type=
 const isActive = (to: string, end: boolean, pathname: string) => {
@@ -54,10 +57,7 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 </NavLink>
 ))}
 </nav>
-<div className="mx-auto hidden max-w-xl flex-1 md:block">
-<SearchBar />
-</div>
-<div className="ml-auto flex items-center gap-2 md:ml-0">
+<div className="ml-auto flex items-center gap-2">
 <span className="hidden rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-muted sm:inline" title="Region used for OTT availability">
 {region}
 </span>
@@ -71,10 +71,10 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 </button>
 {user ? (
 <>
-<Link to="/profile" className="btn-ghost !px-3" title={user.email ?? 'Your profile'} aria-label="Your profile">
-<User className="h-4 w-4" aria-hidden /> <span className="hidden 2xl:inline">Profile</span>
+<Link to="/profile" className="rounded-full transition active:scale-95" title={user.email ?? 'Your profile'} aria-label="Your profile">
+<UserAvatar user={user} />
 </Link>
-<button type="button" onClick={() => void (async () => { if (push === 'on') await disablePhoneAlerts().catch(() => undefined); await signOut() })()} className="btn-ghost !px-3" title="Sign out" aria-label="Sign out">
+<button type="button" onClick={() => void (async () => { if (push === 'on') await disablePhoneAlerts().catch(() => undefined); await signOut() })()} className="btn-ghost hidden !px-3 md:inline-flex" title="Sign out" aria-label="Sign out">
 <LogOut className="h-4 w-4" aria-hidden /> <span className="hidden 2xl:inline">Sign out</span>
 </button>
 </>
@@ -83,12 +83,13 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 <User className="h-4 w-4" aria-hidden /> <span>Sign in</span>
 </button>
 )}
+<button type="button" onClick={() => setSearchOpen(true)} className="btn-ghost !p-2" aria-label="Search movies and web series">
+<Search className="h-5 w-5" aria-hidden />
+</button>
 </div>
-</div>
-<div className="px-4 pb-3 md:hidden">
-<SearchBar />
 </div>
 </header>
+<SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
 <nav className="glass-bar fixed inset-x-0 bottom-0 z-40 border-t border-line/60 md:hidden" aria-label="Mobile">
 <ul className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${mobileLinks.length}, minmax(0, 1fr))` }}>
 {mobileLinks.map((l) => {

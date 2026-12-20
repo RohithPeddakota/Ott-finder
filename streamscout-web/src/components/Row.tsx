@@ -13,10 +13,13 @@ error?: unknown
 onRetry?: () => void
 viewAllHref?: string
 emptyText?: string
+large?: boolean
 }
-export function Row({ title, subtitle, items, loading, error, onRetry, viewAllHref, emptyText }: Props) {
+export function Row({ title, subtitle, items, loading, error, onRetry, viewAllHref, emptyText, large }: Props) {
 const scroller = useRef<HTMLDivElement>(null)
 const sectionRef = useRef<HTMLElement>(null)
+const [edge, setEdge] = useState({ left: false, right: true })
+const cardW = large ? 'w-40 sm:w-48 lg:w-56' : 'w-36 sm:w-40 lg:w-44'
 const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined')
 useEffect(() => {
 const el = sectionRef.current
@@ -30,6 +33,10 @@ io.disconnect()
 io.observe(el)
 return () => io.disconnect()
 }, [seen])
+const onScroll = () => {
+const el = scroller.current
+if (el) setEdge({ left: el.scrollLeft > 8, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8 })
+}
 const scrollBy = (dir: 1 | -1) =>
 scroller.current?.scrollBy({ left: dir * Math.round(scroller.current.clientWidth * 0.85), behavior: 'smooth' })
 return (
@@ -48,14 +55,6 @@ return (
 See all
 </Link>
 )}
-<div className="hidden gap-1 md:flex">
-<button type="button" onClick={() => scrollBy(-1)} className="btn-ghost !p-1.5" aria-label={`Scroll ${title} left`}>
-<ChevronLeft className="h-4 w-4" aria-hidden />
-</button>
-<button type="button" onClick={() => scrollBy(1)} className="btn-ghost !p-1.5" aria-label={`Scroll ${title} right`}>
-<ChevronRight className="h-4 w-4" aria-hidden />
-</button>
-</div>
 </div>
 </div>
 {error ? (
@@ -63,14 +62,26 @@ See all
 ) : loading ? (
 <div className="flex gap-4 overflow-hidden">
 {Array.from({ length: 8 }, (_, i) => (
-<CardSkeleton key={i} className="w-36 shrink-0 sm:w-40 lg:w-44" />
+<CardSkeleton key={i} className={`${cardW} shrink-0`} />
 ))}
 </div>
 ) : items && items.length > 0 ? (
-<div ref={scroller} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 pt-1 sm:-mx-6 sm:scroll-px-6 sm:px-6">
+<div className="group/row relative">
+<div ref={scroller} onScroll={onScroll} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 pt-1 sm:-mx-6 sm:scroll-px-6 sm:px-6">
 {items.map((item, i) => (
-<TitleCard key={`${item.media_type}-${item.id}`} item={item} delay={i} className="w-36 shrink-0 snap-start sm:w-40 lg:w-44" />
+<TitleCard key={`${item.media_type}-${item.id}`} item={item} delay={i} className={`${cardW} shrink-0 snap-start`} />
 ))}
+</div>
+{edge.left && (
+<button type="button" onClick={() => scrollBy(-1)} className="glass absolute -left-3 top-[40%] z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full opacity-0 shadow-lg transition hover:scale-105 focus-visible:opacity-100 group-hover/row:opacity-100 md:grid" aria-label={`Scroll ${title || 'row'} left`}>
+<ChevronLeft className="h-6 w-6" aria-hidden />
+</button>
+)}
+{edge.right && (
+<button type="button" onClick={() => scrollBy(1)} className="glass absolute -right-3 top-[40%] z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full opacity-0 shadow-lg transition hover:scale-105 focus-visible:opacity-100 group-hover/row:opacity-100 md:grid" aria-label={`Scroll ${title || 'row'} right`}>
+<ChevronRight className="h-6 w-6" aria-hidden />
+</button>
+)}
 </div>
 ) : (
 <p className="card-surface p-5 text-sm text-muted">{emptyText ?? 'Nothing to show here right now.'}</p>

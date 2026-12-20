@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Info, Play } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Info, Play } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState } from '../components/ErrorState'
 import { Row } from '../components/Row'
-import { SearchBar } from '../components/SearchBar'
 import { TasteRows } from '../components/TasteRows'
 import { useLibrary } from '../context/LibraryContext'
 import { useRegion } from '../context/RegionContext'
@@ -17,71 +16,110 @@ tv: ['Action & Adventure', 'Comedy', 'Drama', 'Crime', 'Mystery', 'Sci-Fi & Fant
 }
 function Hero({ items }: { items: TitleCardData[] }) {
 const count = items.length
-const [s, setS] = useState({ i: 0, prev: -1 })
+const [i, setI] = useState(0)
+const [paused, setPaused] = useState(false)
+const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+const suppressClick = useRef(false)
+const go = useCallback((n: number) => setI((cur) => (count ? (((n === Infinity ? cur + 1 : n === -Infinity ? cur - 1 : n) % count) + count) % count : 0)), [count])
 useEffect(() => {
-if (count < 2) return
-const t = window.setInterval(() => setS((st) => ({ i: (st.i + 1) % count, prev: st.i })), 7000)
+if (count < 2 || paused || document.documentElement.dataset.motion === 'off') return
+const t = window.setInterval(() => go(Infinity), 7000)
 return () => window.clearInterval(t)
-}, [count])
-useEffect(() => {
-const t = window.setTimeout(() => setS((st) => (st.prev === -1 ? st : { ...st, prev: -1 })), 1400)
-return () => window.clearTimeout(t)
-}, [s.i])
-const item: TitleCardData | undefined = items[s.i]
-const previous: TitleCardData | undefined = s.prev >= 0 ? items[s.prev] : undefined
+}, [count, paused, go, i])
+const item: TitleCardData | undefined = items[i]
+if (!item) return <div className="skeleton h-[26rem] w-full !rounded-none sm:h-[34rem]" aria-hidden />
 return (
-<section className="relative isolate overflow-hidden border-b border-line">
-{previous?.backdrop && (
-<img key={`p-${previous.id}`} src={previous.backdrop} alt="" className="absolute inset-0 -z-30 h-full w-full scale-[1.12] object-cover" />
-)}
-{item?.backdrop && (
-<img key={`c-${item.id}`} src={item.backdrop} alt="" className="absolute inset-0 -z-20 h-full w-full animate-hero-in object-cover" fetchPriority="high" />
-)}
-<div className="absolute inset-0 -z-10 bg-bg/50" />
-<div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/80 to-bg/30" />
-<div className="absolute inset-0 -z-10 bg-gradient-to-r from-bg via-bg/50 to-transparent" />
-<div className="mx-auto max-w-7xl px-4 pb-10 pt-12 sm:px-6 sm:pb-14 sm:pt-20">
-<h1 className="max-w-3xl text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-Search it. Rate it. <span className="text-accent">Find where to watch it.</span>
-</h1>
-<p className="mt-3 max-w-xl text-sm text-muted sm:text-base">
-Every movie and web series, with real IMDb, Rotten Tomatoes &amp; Metacritic scores and live OTT availability across Netflix, Prime Video, JioHotstar, ZEE5, SonyLIV, Aha and more.
-</p>
-<div className="mt-6 max-w-2xl">
-<SearchBar large />
+<section
+className="relative isolate select-none overflow-hidden border-b border-line"
+aria-roledescription="carousel"
+aria-label="Featured titles"
+style={{ touchAction: 'pan-y' }}
+onMouseEnter={() => setPaused(true)}
+onMouseLeave={() => setPaused(false)}
+onPointerDown={(e) => {
+drag.current = { x: e.clientX, y: e.clientY, moved: false }
+setPaused(true)
+}}
+onPointerUp={(e) => {
+const d = drag.current
+drag.current = null
+setPaused(false)
+if (!d) return
+const dx = e.clientX - d.x
+const dy = e.clientY - d.y
+if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+d.moved = true
+drag.current = null
+suppressClick.current = true
+go(dx < 0 ? Infinity : -Infinity)
+}
+}}
+onPointerCancel={() => {
+drag.current = null
+setPaused(false)
+}}
+onClickCapture={(e) => {
+if (suppressClick.current) {
+e.preventDefault()
+e.stopPropagation()
+suppressClick.current = false
+}
+}}
+onKeyDown={(e) => {
+if (e.key === 'ArrowRight') go(Infinity)
+if (e.key === 'ArrowLeft') go(-Infinity)
+}}
+>
+<h1 className="sr-only">StreamScout: find where to watch any movie or web series</h1>
+<div className="absolute inset-0 -z-20">
+{items.map((it, n) => (
+<img
+key={it.id}
+src={it.backdrop ?? ''}
+alt=""
+draggable={false}
+loading={n === 0 ? 'eager' : 'lazy'}
+fetchPriority={n === 0 ? 'high' : 'auto'}
+className={cn('absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-[1100ms] ease-in-out', n === i ? 'opacity-100' : 'opacity-0')}
+aria-hidden
+/>
+))}
 </div>
-{item && (
-<div key={item.id} className="glass mt-8 max-w-xl animate-fade-up rounded-2xl p-4">
-<p className="text-xs font-semibold uppercase tracking-wide text-accent">Trending today</p>
-<h2 className="mt-1 text-xl font-bold">
-{item.title} {item.year && <span className="font-medium text-muted">({item.year})</span>}
-</h2>
-<p className="mt-1 line-clamp-2 text-sm text-muted">{item.overview}</p>
-<div className="mt-3 flex flex-wrap items-center gap-2">
-<Link to={titlePath(item.media_type, item.id)} className="btn-primary">
+<div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/50 to-transparent" />
+<div className="absolute inset-0 -z-10 bg-gradient-to-r from-bg via-bg/60 to-transparent sm:via-bg/40" />
+<div className="mx-auto flex min-h-[26rem] max-w-7xl flex-col justify-end px-4 pb-10 pt-24 sm:min-h-[34rem] sm:px-20 sm:pb-14">
+<div key={item.id} className="max-w-xl animate-fade-up">
+<p className="text-xs font-semibold uppercase tracking-wide text-accent">{item.media_type === 'tv' ? 'Trending web series' : 'Trending movie'}</p>
+<h2 className="mt-1 text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">{item.title}</h2>
+<p className="mt-1 text-sm font-medium text-muted">{[item.year, item.media_type === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join(' · ')}</p>
+<p className="mt-3 line-clamp-3 text-sm text-fg/85 sm:text-base">{item.overview}</p>
+<div className="mt-5 flex flex-wrap items-center gap-2">
+<Link to={titlePath(item.media_type, item.id)} className="btn-primary !px-5 !py-2.5">
 <Play className="h-4 w-4 fill-current" aria-hidden /> Where to watch
 </Link>
-<Link to={titlePath(item.media_type, item.id)} className="btn-ghost">
+<Link to={titlePath(item.media_type, item.id)} className="btn-ghost !px-5 !py-2.5">
 <Info className="h-4 w-4" aria-hidden /> Details
 </Link>
+</div>
+</div>
 {count > 1 && (
-<div className="ml-auto flex items-center gap-1.5" role="group" aria-label="Featured titles">
+<div className="mt-6 flex items-center gap-1.5" role="group" aria-label="Choose a featured title">
 {items.map((it, n) => (
-<button
-key={it.id}
-type="button"
-aria-label={`Show ${it.title}`}
-aria-current={n === s.i}
-onClick={() => setS((st) => ({ i: n, prev: st.i }))}
-className={cn('h-2 rounded-full transition-all duration-500', n === s.i ? 'w-6 bg-accent' : 'w-2 bg-fg/30 hover:bg-fg/60')}
-/>
+<button key={it.id} type="button" aria-label={`Show ${it.title}`} aria-current={n === i} onClick={() => go(n)} className={cn('h-1.5 rounded-full transition-all duration-500', n === i ? 'w-8 bg-accent' : 'w-4 bg-fg/30 hover:bg-fg/60')} />
 ))}
 </div>
 )}
 </div>
+{count > 1 && (
+<div className="pointer-events-none absolute bottom-6 right-4 flex gap-2 sm:inset-x-4 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:justify-between">
+<button type="button" onClick={() => go(-Infinity)} className="glass pointer-events-auto grid h-10 w-10 place-items-center rounded-full shadow-lg transition hover:scale-105 sm:h-12 sm:w-12" aria-label="Previous featured title">
+<ChevronLeft className="h-6 w-6" aria-hidden />
+</button>
+<button type="button" onClick={() => go(Infinity)} className="glass pointer-events-auto grid h-10 w-10 place-items-center rounded-full shadow-lg transition hover:scale-105 sm:h-12 sm:w-12" aria-label="Next featured title">
+<ChevronRight className="h-6 w-6" aria-hidden />
+</button>
 </div>
 )}
-</div>
 </section>
 )
 }
@@ -201,10 +239,13 @@ return (
 
 export default function Home() {
 const { region } = useRegion()
-const home = useQuery({ queryKey: ['home', region], queryFn: () => api.home(region), staleTime: 5 * 60_000 })
+const home = useQuery({ queryKey: ['home', region], queryFn: () => api.home(region), staleTime: 60_000, refetchOnMount: 'always', refetchOnWindowFocus: true })
 const s = home.data?.sections
 const loading = home.isPending
-const featured = (s?.trending_movies.items ?? []).filter((m) => m.backdrop).slice(0, 5)
+const withArt = (l?: TitleCardData[]) => (l ?? []).filter((m) => m.backdrop)
+const movies = withArt(s?.trending_movies.items)
+const series = withArt(s?.trending_series?.items)
+const featured = [movies[0], series[0], movies[1], series[1], movies[2], series[2], movies[3]].filter((x): x is TitleCardData => !!x)
 const common = (key: string) => ({
 items: s?.[key]?.items,
 loading,
@@ -219,8 +260,8 @@ return (
 <ErrorState error={home.error} onRetry={() => void home.refetch()} />
 ) : (
 <>
-<Row title="Trending Movies" viewAllHref="/browse?type=movie&sort=popularity" {...common('trending_movies')} />
-<Row title="Trending Web Series" viewAllHref="/browse?type=tv&sort=popularity" {...common('trending_series')} />
+<Row large title="Trending Movies" viewAllHref="/browse?type=movie&sort=popularity" {...common('trending_movies')} />
+<Row large title="Trending Web Series" viewAllHref="/browse?type=tv&sort=popularity" {...common('trending_series')} />
 <Spotlight region={region} />
 <Row title="Popular on OTT Today" subtitle={`Most-watched titles streaming in ${region}`} {...common('popular_on_ott')} />
 <Personalized />
