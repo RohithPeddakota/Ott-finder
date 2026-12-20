@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from .clients import OMDbClient, TMDBClient
-from .constants import LANGUAGE_NAMES, TMDB_IMG
+from .constants import LANGUAGE_NAMES, TMDB_IMG, canonical_provider
 from .errors import ApiError, NotConfigured
 from .schemas import (
     BrowseResponse,
@@ -165,6 +165,20 @@ class CatalogService:
                     dates.append(str(rd["release_date"])[:10])
         return min(dates) if dates else None
 
+    async def _platforms(self, media_type: str, tmdb_id: int, region: str) -> list[Provider]:
+        """Platforms that include the title with a subscription or for free in the region, per TMDB (JustWatch data)."""
+        try:
+            data = await self.tmdb.get(f"/{media_type}/{tmdb_id}/watch/providers")
+        except ApiError:
+            return []
+        entry = (data.get("results") or {}).get(region) or {}
+        out: list[Provider] = []
+        for kind in ("flatrate", "free", "ads"):
+            for pr in entry.get(kind) or []:
+                if not any(p.id == pr["provider_id"] for p in out):
+                    out.append(Provider(id=pr["provider_id"], name=canonical_provider(pr["provider_name"]), logo=img(pr.get("logo_path"), "w92")))
+        return out[:6]
+
     async def schedule(self, region: str) -> ScheduleResponse:
         """Upcoming and just-arrived OTT titles. Dates come from TMDB; platforms are never guessed here."""
         today = date.today()
@@ -202,6 +216,9 @@ class CatalogService:
         coming = [i for i in [*cm, *series(rows("coming_series", "tv"))] if i.release_on and i.release_on >= now]
         recent = [i for i in [*rm, *series(rows("recent_series", "tv"))] if i.release_on and back <= i.release_on <= now]
         coming.sort(key=lambda i: (i.release_on or "", -i.popularity))
+        found = await asyncio.gather(*[self._platforms(i.media_type, i.id, region) for i in recent])
+        for item, plats in zip(recent, found, strict=True):
+            item.platforms = plats
         recent.sort(key=lambda i: (i.release_on or "", i.popularity), reverse=True)
         return ScheduleResponse(region=region, coming=coming, recent=recent, errors=errors)
 

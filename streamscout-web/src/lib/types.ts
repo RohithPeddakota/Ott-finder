@@ -193,6 +193,7 @@ filmography: TitleCardData[]
 }
 
 export interface ScheduleItem extends TitleCardData {
+platforms?: { id: number; name: string; logo: string | null }[]
 release_on: string | null
 kind: 'digital' | 'premiere'
 }

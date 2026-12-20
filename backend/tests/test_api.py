@@ -43,6 +43,8 @@ def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(200, json={"id": 1, "name": "Brad Pitt", "biography": "Actor.", "profile_path": "/x.jpg",
                 "birthday": "1963-12-18", "known_for_department": "Acting", "external_ids": {"imdb_id": "nm0000093"},
                 "combined_credits": {"cast": [MOVIE, MOVIE, {**MOVIE, "id": 7, "media_type": "person"}], "crew": []}})
+        if path.endswith("/watch/providers") and path.startswith("/3/movie/"):
+            return httpx.Response(200, json={"results": {"IN": {"flatrate": [{"provider_id": 8, "provider_name": "Netflix", "logo_path": "/n.jpg"}]}}})
         if path.endswith("/release_dates") and path.startswith("/3/movie/"):
             return httpx.Response(200, json={"results": [{"iso_3166_1": "IN", "release_dates": [
                 {"type": 3, "release_date": "2000-01-01T00:00:00.000Z"}, {"type": 4, "release_date": "2099-01-05T00:00:00.000Z"}]}]})
@@ -310,3 +312,19 @@ def test_alert_check_pushes_and_drops_expired_subscriptions():
     out = asyncio.run(go())
     assert out["announced"] == 1 and out["pushed"] == 1 and out["errors"] == 0
     assert "/ok" in called and "/gone" in called and "drop:https://push.example/gone" in called
+
+
+def test_schedule_recent_items_carry_real_platforms(client):
+    from datetime import date, timedelta
+
+    catalog = client.app.state.services.catalog
+    day = (date.today() - timedelta(days=1)).isoformat()
+
+    async def recent_date(movie_id, region):
+        return day
+
+    catalog._digital_date = recent_date
+    body = client.get("/api/schedule?region=IN").json()
+    item = body["recent"][0]
+    assert item["release_on"] == day
+    assert [p["name"] for p in item["platforms"]] == ["Netflix"]

@@ -100,9 +100,24 @@ export default function ComingSoon() {
                         {t.genres.length ? ` · ${t.genres.join(', ')}` : ''}
                       </p>
                       <p className="mt-1 line-clamp-2 text-xs text-muted">{t.overview}</p>
-                      <div className="mt-2">
-                        <AlertButton card={t} compact />
-                      </div>
+                      {tab === 'recent' && t.platforms && t.platforms.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <ul className="flex items-center gap-1.5" aria-label="Streaming on">
+                            {t.platforms.map((p) => (
+                              <li key={p.id}>
+                                {p.logo ? <img src={p.logo} alt={p.name} title={p.name} className="h-7 w-7 rounded-md" loading="lazy" /> : <span className="rounded-md bg-surface2 px-2 py-1 text-xs font-semibold">{p.name}</span>}
+                              </li>
+                            ))}
+                          </ul>
+                          <Link to={titlePath(t.media_type, t.id)} className="btn-primary !px-3 !py-1.5 text-sm">
+                            Watch now
+                          </Link>
+                        </div>
+                      ) : (
+                        <div className="mt-2">
+                          <AlertButton card={t} compact />
+                        </div>
+                      )}
                     </div>
                   </li>
                 ))}

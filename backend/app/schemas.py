@@ -31,6 +31,7 @@ class TitleCard(BaseModel):
 
 
 class ScheduleItem(TitleCard):
+    platforms: list["Provider"] = []  # where it streams now in the region, filled for the "recent" list only
     release_on: str | None = None  # date this title reaches OTT (movies: TMDB digital release) or premieres (series)
     kind: Literal["digital", "premiere"] = "digital"
 
@@ -200,3 +201,6 @@ class PersonDetail(BaseModel):
     tmdb_url: str
     known_for: list[TitleCard] = []
     filmography: list[TitleCard] = []
+
+ScheduleItem.model_rebuild()
+ScheduleResponse.model_rebuild()
