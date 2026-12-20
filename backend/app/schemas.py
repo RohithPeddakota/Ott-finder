@@ -43,6 +43,13 @@ class ScheduleResponse(BaseModel):
     errors: list[str] = []
 
 
+class SpotlightResponse(BaseModel):
+    vijay: list[TitleCard] = []
+    rajinikanth: list[TitleCard] = []
+    telugu: list[TitleCard] = []
+    errors: list[str] = []
+
+
 class Section(BaseModel):
     items: list[TitleCard] = []
     error: str | None = None

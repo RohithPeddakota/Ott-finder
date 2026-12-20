@@ -183,6 +183,22 @@ onRetry={() => void (genres.isError ? genres.refetch() : items.refetch())}
 </section>
 )
 }
+function Spotlight({ region }: { region: string }) {
+const q = useQuery({ queryKey: ['spotlight', region], queryFn: () => api.spotlight(region), staleTime: 15 * 60_000 })
+const rows = [
+{ title: 'Vijay: latest movies', items: q.data?.vijay },
+{ title: 'Rajinikanth: latest movies', items: q.data?.rajinikanth },
+{ title: 'Latest Telugu movies', subtitle: 'Released in the last 4 months', items: q.data?.telugu, viewAllHref: '/browse?type=movie&language=te&sort=newest' },
+]
+return (
+<>
+{rows.map((r) => (
+<Row key={r.title} title={r.title} subtitle={r.subtitle} viewAllHref={r.viewAllHref} items={r.items} loading={q.isPending} error={q.isError ? q.error : undefined} onRetry={() => void q.refetch()} />
+))}
+</>
+)
+}
+
 export default function Home() {
 const { region } = useRegion()
 const home = useQuery({ queryKey: ['home', region], queryFn: () => api.home(region), staleTime: 5 * 60_000 })
@@ -205,6 +221,7 @@ return (
 <>
 <Row title="Trending Movies" viewAllHref="/browse?type=movie&sort=popularity" {...common('trending_movies')} />
 <Row title="Trending Web Series" viewAllHref="/browse?type=tv&sort=popularity" {...common('trending_series')} />
+<Spotlight region={region} />
 <Row title="Popular on OTT Today" subtitle={`Most-watched titles streaming in ${region}`} {...common('popular_on_ott')} />
 <Personalized />
 <TasteRows />

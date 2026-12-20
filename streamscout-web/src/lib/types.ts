@@ -203,3 +203,10 @@ coming: ScheduleItem[]
 recent: ScheduleItem[]
 errors: string[]
 }
+
+export interface SpotlightResponse {
+  vijay: TitleCardData[]
+  rajinikanth: TitleCardData[]
+  telugu: TitleCardData[]
+  errors: string[]
+}

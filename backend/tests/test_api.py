@@ -328,3 +328,11 @@ def test_schedule_recent_items_carry_real_platforms(client):
     item = body["recent"][0]
     assert item["release_on"] == day
     assert [p["name"] for p in item["platforms"]] == ["Netflix"]
+
+
+def test_spotlight_returns_real_cards(client):
+    body = client.get("/api/spotlight?region=IN").json()
+    assert set(body) >= {"vijay", "rajinikanth", "telugu"}
+    assert body["errors"] == []
+    for key in ("vijay", "rajinikanth", "telugu"):
+        assert all(c["poster"] and c["media_type"] == "movie" for c in body[key])

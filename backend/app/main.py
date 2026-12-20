@@ -27,6 +27,7 @@ from .schemas import (
     Provider,
     Ratings,
     ScheduleResponse,
+    SpotlightResponse,
     Suggestion,
     TitleCard,
     TitleDetail,
@@ -124,6 +125,10 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     @app.get("/api/home", response_model=HomeResponse)
     async def home(svc: Svc, region: RegionQ = None) -> HomeResponse:
         return await svc.catalog.home(region_of(svc, region))
+
+    @app.get("/api/spotlight", response_model=SpotlightResponse)
+    async def spotlight(svc: Svc, region: RegionQ = None) -> SpotlightResponse:
+        return await svc.catalog.spotlight(region_of(svc, region))
 
     @app.get("/api/schedule", response_model=ScheduleResponse)
     async def schedule(svc: Svc, region: RegionQ = None) -> ScheduleResponse:

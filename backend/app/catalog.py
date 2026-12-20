@@ -20,6 +20,7 @@ from .schemas import (
     ScheduleItem,
     ScheduleResponse,
     Section,
+    SpotlightResponse,
     Suggestion,
     TitleCard,
 )
@@ -221,6 +222,45 @@ class CatalogService:
             item.platforms = plats
         recent.sort(key=lambda i: (i.release_on or "", i.popularity), reverse=True)
         return ScheduleResponse(region=region, coming=coming, recent=recent, errors=errors)
+
+    # ---------- spotlight ----------
+    # TMDB person ids (checked against the cast lists of Leo and Jailer).
+    SPOTLIGHT_PEOPLE = {"vijay": 91547, "rajinikanth": 91555}
+
+    async def spotlight(self, region: str) -> SpotlightResponse:
+        """Latest released films of Vijay and Rajinikanth, plus the latest Telugu films. All from TMDB discover."""
+        today = date.today()
+        now = today.isoformat()
+        genres = await self.genre_map()
+        released = {"region": region, "primary_release_date.lte": now, "vote_count.gte": 3, "sort_by": "primary_release_date.desc"}
+        jobs: dict[str, Any] = {
+            name: self.tmdb.get("/discover/movie", with_cast=str(pid), **released) for name, pid in self.SPOTLIGHT_PEOPLE.items()
+        }
+        jobs["telugu"] = self.tmdb.get(
+            "/discover/movie",
+            region=region,
+            with_original_language="te",
+            sort_by="popularity.desc",
+            **{"primary_release_date.gte": (today - timedelta(days=120)).isoformat(), "primary_release_date.lte": now, "vote_count.gte": 2},
+        )
+        results = await asyncio.gather(*jobs.values(), return_exceptions=True)
+        by_key = dict(zip(jobs.keys(), results, strict=True))
+        if all(isinstance(r, Exception) for r in results):
+            raise results[0]  # type: ignore[misc]
+
+        def rows(key: str) -> list[TitleCard]:
+            res = by_key[key]
+            if isinstance(res, Exception):
+                return []
+            return [c for c in self.cards(res.get("results", []), genres, "movie") if c.poster]
+
+        telugu = sorted(rows("telugu"), key=lambda c: c.release_date or "", reverse=True)[:18]
+        return SpotlightResponse(
+            vijay=rows("vijay")[:18],
+            rajinikanth=rows("rajinikanth")[:18],
+            telugu=telugu,
+            errors=[k for k, r in by_key.items() if isinstance(r, Exception)],
+        )
 
     # ---------- home ----------
     async def home(self, region: str) -> HomeResponse:
