@@ -27,7 +27,7 @@ function dayLabel(iso: string): string {
 export default function ComingSoon() {
   const { region } = useRegion()
   const [tab, setTab] = useState<Tab>('coming')
-  const q = useQuery({ queryKey: ['schedule', region], queryFn: () => api.schedule(region), staleTime: 30 * 60_000 })
+  const q = useQuery({ queryKey: ['schedule', region], queryFn: () => api.schedule(region), staleTime: 60_000, refetchOnMount: 'always', refetchOnWindowFocus: true, refetchInterval: 5 * 60_000 })
   useEffect(() => {
     document.title = 'New and upcoming OTT releases | StreamScout'
     return () => {
