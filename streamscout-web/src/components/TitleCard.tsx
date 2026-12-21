@@ -32,15 +32,15 @@ setPopping(true)
 timer.current = window.setTimeout(() => navigate(path), 230)
 }
 return (
-<div className={cn('group relative animate-card-in', className ?? 'w-full')} style={{ animationDelay: `${Math.min(delay, 14) * 55}ms` }}>
+<div className={cn('group relative animate-card-in [@media(hover:hover)]:hover:z-20', className ?? 'w-full')} style={{ animationDelay: `${Math.min(delay, 10) * 90}ms` }}>
 <Link to={path} onClick={onClick} className="block rounded-2xl" aria-label={`${item.title}${item.year ? ` (${item.year})` : ''}`}>
 <div
 className={cn(
-'relative overflow-hidden rounded-2xl border border-white/15 shadow-card transition duration-300 group-hover:-translate-y-1.5 group-hover:scale-[1.03] group-hover:border-accent/70 group-hover:shadow-[0_22px_44px_-14px_rgb(0_0_0/.75)] active:scale-[.96]',
+'relative overflow-hidden rounded-2xl border border-white/15 shadow-card transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[.97] [@media(hover:hover)]:group-hover:scale-[1.15] [@media(hover:hover)]:group-hover:border-white/40 [@media(hover:hover)]:group-hover:shadow-[0_26px_50px_-12px_rgb(0_0_0/.85)] [@media(hover:hover)]:group-hover:delay-300',
 popping && 'animate-pop-out shadow-[0_0_0_2px_rgb(var(--c-accent)/.8),0_26px_60px_-12px_rgb(var(--c-accent)/.55)]',
 )}
 >
-<Poster src={item.poster} alt={item.title} rounded="rounded-none" className="transition duration-500 group-hover:scale-[1.04]" />
+<Poster src={item.poster} alt={item.title} rounded="rounded-none" className="" />
 {ripple && (
 <span
 key={ripple.key}
@@ -64,7 +64,7 @@ title={`${ratingLabel} rating`}
 <span className="text-[9px] font-semibold uppercase text-white/60">{ratingLabel}</span>
 </span>
 )}
-<div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 pt-10 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+<div className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-2 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 pt-10 opacity-0 transition duration-500 ease-out [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:delay-300">
 {item.genres && item.genres.length > 0 && (
 <p className="mb-1 line-clamp-1 text-[11px] text-white/80">{item.genres.join(' · ')}</p>
 )}

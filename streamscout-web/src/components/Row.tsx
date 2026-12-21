@@ -40,7 +40,7 @@ if (el) setEdge({ left: el.scrollLeft > 8, right: el.scrollLeft + el.clientWidth
 const scrollBy = (dir: 1 | -1) =>
 scroller.current?.scrollBy({ left: dir * Math.round(scroller.current.clientWidth * 0.85), behavior: 'smooth' })
 return (
-<section ref={sectionRef} className={seen ? 'animate-fade-up' : 'opacity-0'} aria-label={title}>
+<section ref={sectionRef} className={seen ? 'animate-row-in' : 'opacity-0'} aria-label={title}>
 <div className="mb-3 flex items-end justify-between gap-4">
 <div>
 <h2 className="flex items-center gap-2 text-lg font-bold sm:text-xl">
@@ -67,7 +67,7 @@ See all
 </div>
 ) : items && items.length > 0 ? (
 <div className="group/row relative">
-<div ref={scroller} onScroll={onScroll} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-8 pt-4 -mt-3 -mb-5 sm:-mx-6 sm:scroll-px-6 sm:px-6">
+<div ref={scroller} onScroll={onScroll} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-10 pt-7 -mt-6 -mb-7 sm:-mx-6 sm:scroll-px-6 sm:px-6">
 {items.map((item, i) => (
 <TitleCard key={`${item.media_type}-${item.id}`} item={item} delay={i} className={`${cardW} shrink-0 snap-start`} />
 ))}

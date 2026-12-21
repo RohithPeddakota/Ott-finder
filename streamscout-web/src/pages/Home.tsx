@@ -80,7 +80,7 @@ alt=""
 draggable={false}
 loading={n === 0 ? 'eager' : 'lazy'}
 fetchPriority={n === 0 ? 'high' : 'auto'}
-className={cn('absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-[1100ms] ease-in-out', n === i ? 'opacity-100' : 'opacity-0')}
+className={cn('absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-[1600ms] ease-in-out', n === i ? 'opacity-100' : 'opacity-0')}
 aria-hidden
 />
 ))}
@@ -88,7 +88,7 @@ aria-hidden
 <div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/50 to-transparent" />
 <div className="absolute inset-0 -z-10 bg-gradient-to-r from-bg via-bg/60 to-transparent sm:via-bg/40" />
 <div className="mx-auto flex min-h-[26rem] max-w-7xl flex-col justify-end px-4 pb-10 pt-24 sm:min-h-[34rem] sm:px-20 sm:pb-14">
-<div key={`${item.media_type}-${item.id}`} className="max-w-xl animate-fade-up">
+<div key={`${item.media_type}-${item.id}`} className="max-w-xl animate-row-in">
 <p className="text-xs font-semibold uppercase tracking-wide text-accent">{item.media_type === 'tv' ? 'Trending web series' : 'Trending movie'}</p>
 <h2 className="mt-1 text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">{item.title}</h2>
 <p className="mt-1 text-sm font-medium text-muted">{[item.year, item.media_type === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join(' · ')}</p>
