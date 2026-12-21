@@ -13,7 +13,8 @@ function ago(iso: string): string {
 
 export function NotificationBell() {
   const { notifications, unread, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts, testPhoneAlerts } = useAlerts()
-  const [testing, setTesting] = useState(false)
+  const [testing, setTesting] = useState<0 | 1 | 2>(0)
+  const [testMsg, setTestMsg] = useState('')
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -88,18 +89,24 @@ export function NotificationBell() {
                       Turn off
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    disabled={testing}
-                    onClick={() => {
-                      setTesting(true)
-                      void testPhoneAlerts(10).finally(() => setTesting(false))
-                    }}
-                    className="btn-ghost w-full !py-1.5 text-sm"
-                  >
-                    {testing ? 'Sending in 10 seconds. Close the site now.' : 'Send a test notification'}
-                  </button>
-                  <p>Tap the button, then close the site or lock your phone. A test notification should arrive within a few seconds.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([[1, 0, 'Send test now'], [2, 10, 'Test in 10 s']] as const).map(([id, delay, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={testing !== 0}
+                        onClick={() => {
+                          setTesting(id)
+                          setTestMsg(delay ? 'Sending in 10 seconds. You can close the site now.' : 'Sending…')
+                          void testPhoneAlerts(delay).then(setTestMsg).finally(() => setTesting(0))
+                        }}
+                        className="btn-ghost !px-2 !py-1.5 text-xs"
+                      >
+                        {testing === id ? 'Sending…' : label}
+                      </button>
+                    ))}
+                  </div>
+                  <p role="status" aria-live="polite">{testMsg || 'Send a test to check that alerts reach this phone, even when the site is closed.'}</p>
                 </div>
               ) : (
                 <button type="button" onClick={() => void enablePhoneAlerts()} className="btn-primary w-full !py-1.5 text-sm">

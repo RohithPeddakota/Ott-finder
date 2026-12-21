@@ -27,7 +27,7 @@ interface AlertsValue {
   push: PushState
   enablePhoneAlerts: () => Promise<void>
   disablePhoneAlerts: () => Promise<void>
-  testPhoneAlerts: (delaySeconds: number) => Promise<void>
+  testPhoneAlerts: (delaySeconds: number) => Promise<string>
 }
 
 const AlertsContext = createContext<AlertsValue | null>(null)
@@ -57,19 +57,16 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       toast('Could not turn on phone alerts. Try again.', 'error')
     }
   }, [toast])
-  const testPhoneAlerts = useCallback(
-    async (delaySeconds: number) => {
-      try {
-        const r = await sendTestPush(delaySeconds)
-        if (r.devices === 0) toast('No device is saved for this account. Turn on phone alerts first.', 'error')
-        else if (r.delivered === 0) toast('Google did not accept the test. Turn phone alerts off and on again.', 'error')
-        else toast(`Test sent to ${r.delivered} device${r.delivered > 1 ? 's' : ''}.`)
-      } catch (e) {
-        toast(e instanceof Error ? e.message : 'The test could not be sent.', 'error')
-      }
-    },
-    [toast],
-  )
+  const testPhoneAlerts = useCallback(async (delaySeconds: number): Promise<string> => {
+    try {
+      const r = await sendTestPush(delaySeconds)
+      if (r.devices === 0) return 'No device is saved for this account. Turn phone alerts off and on again.'
+      if (r.delivered === 0) return 'Google did not accept the test. Turn phone alerts off and on again.'
+      return `Sent to ${r.delivered} of ${r.devices} saved device${r.devices > 1 ? 's' : ''}. If nothing shows, check Chrome's notification settings on the phone.`
+    } catch (e) {
+      return e instanceof Error ? e.message : 'The test could not be sent.'
+    }
+  }, [])
   const disablePhoneAlerts = useCallback(async () => {
     try {
       await disablePush()

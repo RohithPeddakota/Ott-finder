@@ -1,6 +1,7 @@
 """Web push (browser notifications). Messages are encrypted for each browser with its own keys and signed with our VAPID key."""
 
 import base64
+import logging
 import os
 import time
 from typing import Any, Literal
@@ -12,6 +13,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from py_vapid import Vapid
 
 from .config import Settings
+
+log = logging.getLogger("push")
+log.setLevel(logging.INFO)
 
 
 def _b64d(value: str) -> bytes:
@@ -44,8 +48,14 @@ async def send_push(http: httpx.AsyncClient, settings: Settings, sub: dict[str, 
         headers, body = build_request(settings, sub, payload)
         r = await http.post(sub["endpoint"], content=body, headers=headers, timeout=10.0)
     except Exception:
+        log.exception("push request failed for %s", sub.get("endpoint", "")[:60])
         return "error"
+    host = sub["endpoint"].split("/")[2] if "//" in sub["endpoint"] else "?"
+    log.info("push to %s answered %s", host, r.status_code)
     if r.status_code in (404, 410):
         return "gone"
-    return "ok" if 200 <= r.status_code < 300 else "error"
+    if not 200 <= r.status_code < 300:
+        log.warning("push to %s refused: %s %s", host, r.status_code, r.text[:200])
+        return "error"
+    return "ok"
 
