@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Clapperboard, ExternalLink, Globe2, Info, Play, SearchX, Tv2 } from 'lucide-react'
+import { CalendarClock, Clapperboard, ExternalLink, Globe2, Info, Play, SearchX, Ticket, Tv2 } from 'lucide-react'
 import { useState } from 'react'
 import { AFFILIATE_ENABLED, FIRE_TV_URL, PRIME_PLANS_URL, REQUIRE_LOGIN_FOR_AVAILABILITY } from '../config'
 import { useAuth } from '../context/AuthContext'
@@ -240,6 +240,19 @@ This title hasn&apos;t been released yet and no platform has listed it in {regio
 <Banner icon={<Clapperboard className="h-5 w-5" aria-hidden />} title="In theatres">
 This movie is playing in theatres now. It isn&apos;t on any streaming platform in {regionName} yet. We&apos;ll show where to watch once it arrives on OTT.
 </Banner>
+)}
+{data.status === 'in_theatres' && (
+<div className="flex flex-wrap items-center gap-3">
+<a
+href={`https://www.google.com/search?q=${encodeURIComponent(`${title} movie tickets ${regionName}`)}`}
+target="_blank"
+rel="noopener noreferrer"
+className="btn-primary"
+>
+<Ticket className="h-4 w-4" aria-hidden /> Book tickets
+</a>
+<p className="min-w-0 text-xs text-muted">Opens a web search for ticket sites. We don&apos;t show showtimes or seat availability.</p>
+</div>
 )}
 {data.status === 'not_available' && (
 <Banner icon={<SearchX className="h-5 w-5" aria-hidden />} title={`Not available in ${regionName}`}>
