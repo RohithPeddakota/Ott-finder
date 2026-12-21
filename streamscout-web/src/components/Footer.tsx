@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { MotionSwitch } from './MotionToggle'
 import { AFFILIATE_ENABLED } from '../config'
 
 export function Footer() {
@@ -22,6 +23,9 @@ Privacy policy and cookies
 <Link to="/terms" className="font-semibold hover:text-fg hover:underline">
 Terms of use
 </Link>
+</p>
+<p>
+<MotionSwitch />
 </p>
 </div>
 </footer>

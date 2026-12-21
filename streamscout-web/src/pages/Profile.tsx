@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
 import { AlertPrefs } from '../components/AlertPrefs'
+import { MotionSwitch } from '../components/MotionToggle'
 import { VOICE_LANGS, useVoiceLang } from '../hooks/useVoiceSearch'
 import { ProfileCover } from '../components/ProfileCover'
 import { ProfileEditor, type TitleAvatar } from '../components/ProfileEditor'
@@ -231,6 +232,11 @@ return (
 {tab === 'settings' && (
 <>
 <AlertPrefs />
+<section className="card-surface p-5" aria-labelledby="motion-h">
+<h2 id="motion-h" className="text-lg font-bold">Animations</h2>
+<p className="mt-1 text-sm text-muted">Turn off the opening animation, the moving poster wall and other motion. Saved on this device.</p>
+<MotionSwitch className="mt-3 rounded-2xl border border-line bg-surface2/60 px-4 py-2.5" />
+</section>
 <VoiceSettings />
 </>
 )}
