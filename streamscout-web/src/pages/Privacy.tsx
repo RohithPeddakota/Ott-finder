@@ -12,7 +12,7 @@ export default function Privacy() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <h1 className="text-2xl font-extrabold sm:text-3xl">Privacy policy and cookies</h1>
-      <p className="mt-1 text-sm text-muted">Last updated: 19 December 2026</p>
+      <p className="mt-1 text-sm text-muted">Last updated: 21 December 2026</p>
 
       <div className="mt-6 space-y-6 text-sm leading-relaxed [&_h2]:mb-1 [&_h2]:text-lg [&_h2]:font-bold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
         <section>
@@ -33,6 +33,9 @@ export default function Privacy() {
             </li>
             <li>
               <b>If you turn on phone alerts:</b> an address your browser gives us for sending you notifications, saved with your account. You can turn it off at any time in the notification bell, and signing out removes it.
+            </li>
+            <li>
+              <b>Release alerts:</b> the titles you follow and your alert choices (daily digest, day-before and after-release reminders, and favourite languages), saved with your account. You can change them in Profile, Settings.
             </li>
             <li>
               <b>When you search:</b> the search words and the time. They are not linked to you or your account. We use them to show trending searches.
