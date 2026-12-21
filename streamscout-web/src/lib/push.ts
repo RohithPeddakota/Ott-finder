@@ -80,8 +80,10 @@ export async function checkThisDevice(): Promise<string> {
     const sub = await reg?.pushManager.getSubscription()
     parts.push(`Push address: ${sub ? 'saved in this browser' : 'missing'}`)
     if (reg && Notification.permission === 'granted') {
-      await reg.showNotification('StreamScout local check', { body: 'If you can see this, this phone can show notifications.', icon: '/favicon.svg', tag: 'local-check' })
-      parts.push('A local notification was just shown. Look at the top of your screen.')
+      await reg.showNotification('StreamScout check 1 (plain)', { body: 'Plain notification with no icon.', tag: 'local-check-1' })
+      await new Promise((r) => setTimeout(r, 2500))
+      await reg.showNotification('StreamScout check 2 (with icon)', { body: 'Notification with the app icon.', icon: '/icon-192.png', badge: '/icon-192.png', tag: 'local-check-2' })
+      parts.push('Two local notifications were shown. Check the top of your screen and the notification shade')
     }
   } catch (e) {
     parts.push(`Error: ${e instanceof Error ? e.message : 'unknown'}`)
