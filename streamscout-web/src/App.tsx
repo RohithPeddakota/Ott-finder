@@ -27,6 +27,24 @@ window.scrollTo(0, 0)
 }, [pathname])
 return null
 }
+const SITE_ORIGIN = 'https://www.streamscout.dpdns.org'
+/** Each page names its own address for search engines, instead of every page claiming to be the home page. */
+function Canonical() {
+const { pathname } = useLocation()
+useEffect(() => {
+const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+const href = SITE_ORIGIN + path
+let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+if (!link) {
+link = document.createElement('link')
+link.rel = 'canonical'
+document.head.appendChild(link)
+}
+link.href = href
+document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute('content', href)
+}, [pathname])
+return null
+}
 export default function App() {
 useUpdateCheck()
 const { pathname } = useLocation()
@@ -47,6 +65,7 @@ return (
 <SplashIntro />
 <Navbar />
 <ScrollToTop />
+<Canonical />
 <main className="flex-1">
 <div key={pathname} className="animate-page">
 <Routes>
