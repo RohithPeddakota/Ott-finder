@@ -1,27 +1,50 @@
-"""Daily alert check: for titles users follow, look up real availability and tell the database when a platform lists it.
+"""Hourly alert job. Everything it tells people comes from TMDB data and the user's own saved reminders. Nothing is guessed.
 
-The database functions are guarded by a shared secret (JOB_TOKEN, set only in the Lambda environment). A title is only
-announced when TMDB (JustWatch data) actually lists a streaming platform for the user's region."""
+Stages, each isolated so one failure cannot stop the others:
+1. Followed titles: "Now streaming on ..." when a platform lists the title; otherwise one notice the day before the release date
+   and one on the release day (these state only the date, never a platform).
+2. A nudge two days after "Now streaming", unless the person already opened or saved the title.
+3. From 9:00 IST: a daily digest of titles that just reached a platform, and language alerts for the languages people picked.
+
+The database functions are guarded by a shared secret (JOB_TOKEN, set only in the Lambda environment)."""
 
 import asyncio
 import json
 import logging
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
 
-from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .catalog import CatalogService
+from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .config import Settings, get_settings
+from .constants import HOME_LANGUAGES, LANGUAGE_NAMES
 from .push import send_push
 from .titles import TitleService
 
 log = logging.getLogger("alerts")
 
+IST = timezone(timedelta(hours=5, minutes=30))
+DIGEST_FROM_HOUR = 9  # IST: nobody wants a digest at night
+MAX_PUSH_PER_DEVICE = 5  # per run; the in-app bell still gets every notification
+FRESH_DAYS = 3  # "new on OTT" means it reached a platform in the last few days
 
-async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: TitleService, limit: int = 60) -> dict[str, Any]:
+
+def _rows(value: Any) -> list[dict[str, Any]]:
+    return value if isinstance(value, list) else []
+
+
+def _short(text: str, n: int = 200) -> str:
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: TitleService, limit: int = 60, now: datetime | None = None) -> dict[str, Any]:
     if not (settings.supabase_url and settings.supabase_key and settings.job_token):
         return {"skipped": "SUPABASE_URL, SUPABASE_KEY or JOB_TOKEN is not set"}
+    now = now or datetime.now(IST)
+    today = now.date()
     base = f"{settings.supabase_url.rstrip('/')}/rest/v1/rpc"
     headers = {"apikey": settings.supabase_key, "Content-Type": "application/json"}
 
@@ -30,45 +53,122 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
         r.raise_for_status()
         return r.json()
 
-    due: list[dict[str, Any]] = (await rpc("alerts_due", {}))[:limit]
-    summary: dict[str, Any] = {"checked": len(due), "announced": 0, "released": 0, "pushed": 0, "errors": 0}
+    summary: dict[str, Any] = {"checked": 0, "announced": 0, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "errors": 0}
     push_on = bool(settings.vapid_private_key)
-    sem = asyncio.Semaphore(5)
+    sent_to: Counter[str] = Counter()
 
-    async def ping(targets: list[dict[str, Any]], body: str, item: dict[str, Any]) -> None:
+    async def push(targets: list[dict[str, Any]], title: str | None, body: str, url: str, icon: str | None = None) -> None:
         for t in targets:
-            payload = json.dumps({"title": t["title"], "body": body, "url": f"/title/{item['media_type']}/{item['tmdb_id']}", "icon": t.get("poster")}).encode()
+            if sent_to[t["endpoint"]] >= MAX_PUSH_PER_DEVICE:
+                continue
+            payload = json.dumps({"title": title or t.get("title") or "StreamScout", "body": body, "url": url, "icon": icon or t.get("poster")}).encode()
             outcome = await send_push(http, settings, t, payload)
+            sent_to[t["endpoint"]] += 1
             if outcome == "ok":
                 summary["pushed"] += 1
             elif outcome == "gone":
                 await rpc("push_drop", {"p_endpoint": t["endpoint"]})
+
+    # ---- stage 1: followed titles ----
+    due = _rows(await rpc("alerts_due", {}))[:limit]
+    summary["checked"] = len(due)
+    sem = asyncio.Semaphore(5)
+
+    async def notice(item: dict[str, Any], key: dict[str, Any], kind: str, body: str) -> None:
+        targets = _rows(await rpc("push_targets", {**key, "p_kind": kind})) if push_on else []
+        await rpc("alerts_notice", {**key, "p_kind": kind, "p_body": body})
+        summary["released" if kind == "released" else "reminded"] += 1
+        await push(targets, None, body, f"/title/{item['media_type']}/{item['tmdb_id']}")
 
     async def one(item: dict[str, Any]) -> None:
         async with sem:
             try:
                 key = {"p_media_type": item["media_type"], "p_tmdb_id": int(item["tmdb_id"]), "p_region": item["region"]}
                 platforms = await titles.streaming_platforms(item["media_type"], int(item["tmdb_id"]), item["region"])
+                url = f"/title/{item['media_type']}/{item['tmdb_id']}"
                 if platforms:
-                    targets: list[dict[str, Any]] = []
-                    if push_on:  # who to ping, read before the alert is marked as sent
-                        targets = await rpc("push_targets", key)
+                    targets = _rows(await rpc("push_targets", key)) if push_on else []  # read before the alert is marked as sent
                     await rpc("alerts_deliver", {**key, "p_platforms": platforms})
                     summary["announced"] += 1
-                    await ping(targets, "Now streaming on " + ", ".join(platforms[:4]), item)
-                elif not item.get("released"):
-                    # Release date reached but no platform lists it yet: say so once, without claiming a platform.
-                    notice = await titles.release_notice(item["media_type"], int(item["tmdb_id"]), item["region"])
-                    if notice:
-                        targets = await rpc("push_targets", {**key, "p_only_unreleased": True}) if push_on else []
-                        await rpc("alerts_release", {**key, "p_body": notice})
-                        summary["released"] += 1
-                        await ping(targets, notice, item)
+                    await push(targets, None, "Now streaming on " + ", ".join(platforms[:4]), url)
+                    return
+                day = await titles.release_date(item["media_type"], int(item["tmdb_id"]), item["region"])
+                if not day:
+                    return
+                movie = item["media_type"] == "movie"
+                if day == (today + timedelta(days=1)).isoformat() and not item.get("reminded"):
+                    lead = "Digital release is tomorrow" if movie else "Premieres tomorrow"
+                    await notice(item, key, "before", f"{lead} ({day}). We'll tell you when a streaming platform lists it.")
+                elif day <= today.isoformat() and not item.get("released"):
+                    lead = "Digital release date reached" if movie else "Premiered"
+                    await notice(item, key, "released", f"{lead} ({day}). No streaming platform is listed yet. We'll tell you when one is.")
             except Exception:  # one bad title must not stop the rest
                 log.exception("alert check failed for %s", item)
                 summary["errors"] += 1
 
     await asyncio.gather(*[one(i) for i in due])
+
+    # ---- stage 2: nudge after "Now streaming" ----
+    try:
+        for r in _rows(await rpc("alerts_after_run", {})):
+            summary["after"] += 1
+            if push_on:
+                await push([r], r["title"], r["body"], f"/title/{r['media_type']}/{r['tmdb_id']}")
+    except Exception:
+        log.exception("after-release stage failed")
+        summary["errors"] += 1
+
+    # ---- stage 3: digest and language alerts ----
+    catalog = getattr(titles, "catalog", None)
+    if catalog is not None and now.hour >= DIGEST_FROM_HOUR:
+        try:
+            region = settings.default_region.upper()
+            sched = await catalog.schedule(region)
+            floor = (today - timedelta(days=FRESH_DAYS)).isoformat()
+            fresh = sorted(
+                (i for i in sched.recent if i.platforms and i.release_on and i.release_on >= floor and i.poster),
+                key=lambda i: i.popularity,
+                reverse=True,
+            )
+
+            def line(i: Any) -> str:
+                return f"{i.title} ({i.platforms[0].name})"
+
+            users = [u["user_id"] for u in _rows(await rpc("digest_users", {"p_region": region, "p_day": today.isoformat()}))]
+            if fresh and users:
+                top = fresh[:4]
+                body = _short("New on OTT: " + ", ".join(line(i) for i in top))
+                for n in range(0, len(users), 500):
+                    targets = _rows(
+                        await rpc(
+                            "digest_send",
+                            {"p_user_ids": users[n : n + 500], "p_day": today.isoformat(), "p_media_type": top[0].media_type, "p_tmdb_id": top[0].id, "p_title": "New on OTT today", "p_poster": top[0].poster, "p_body": body},
+                        )
+                    )
+                    summary["digest"] += len(users[n : n + 500])
+                    if push_on:
+                        await push(targets, "New on OTT today", body, "/coming-soon", top[0].poster)
+
+            lang_users = _rows(await rpc("lang_users", {"p_region": region}))
+            for u in lang_users:
+                wanted = [c for c in u.get("languages", []) if c in HOME_LANGUAGES]
+                picks = [i for i in fresh if i.original_language in wanted][:3]
+                for i in picks:
+                    name = LANGUAGE_NAMES.get(i.original_language or "", i.language_name or "")
+                    text = _short(f"New {name} title now streaming on {', '.join(p.name for p in i.platforms[:3])}")
+                    sent = _rows(
+                        await rpc(
+                            "lang_send",
+                            {"p_user_id": u["user_id"], "p_media_type": i.media_type, "p_tmdb_id": i.id, "p_title": i.title, "p_poster": i.poster, "p_body": text},
+                        )
+                    )
+                    if sent:  # a row with no endpoint means the bell got it and the person has no saved device
+                        summary["language"] += 1
+                        if push_on:
+                            await push([t for t in sent if t.get("endpoint")], i.title, text, f"/title/{i.media_type}/{i.id}", i.poster)
+        except Exception:
+            log.exception("digest stage failed")
+            summary["errors"] += 1
     return summary
 
 

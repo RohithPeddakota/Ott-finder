@@ -2,6 +2,7 @@ import { Bookmark, Compass, Download, Loader2, Mic, Pencil, Settings, ShieldChec
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
+import { AlertPrefs } from '../components/AlertPrefs'
 import { VOICE_LANGS, useVoiceLang } from '../hooks/useVoiceSearch'
 import { ProfileCover } from '../components/ProfileCover'
 import { ProfileEditor, type TitleAvatar } from '../components/ProfileEditor'
@@ -227,7 +228,12 @@ return (
 </section>
 </div>
 )}
-{tab === 'settings' && <VoiceSettings />}
+{tab === 'settings' && (
+<>
+<AlertPrefs />
+<VoiceSettings />
+</>
+)}
 {tab === 'security' && (
 <section className="card-surface p-5" aria-labelledby="password-h">
 <h2 id="password-h" className="text-lg font-bold">{providers.includes('email') ? 'Change password' : 'Set a password'}</h2>
