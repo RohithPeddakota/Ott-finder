@@ -2,6 +2,7 @@ import { Bell, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAlerts } from '../context/AlertsContext'
+import { checkThisDevice } from '../lib/push'
 import { cn, titlePath } from '../lib/utils'
 
 function ago(iso: string): string {
@@ -106,6 +107,9 @@ export function NotificationBell() {
                       </button>
                     ))}
                   </div>
+                  <button type="button" disabled={testing !== 0} onClick={() => { setTestMsg('Checking…'); void checkThisDevice().then(setTestMsg) }} className="btn-ghost w-full !py-1.5 text-xs">
+                    Check this phone
+                  </button>
                   <p role="status" aria-live="polite">{testMsg || 'Send a test to check that alerts reach this phone, even when the site is closed.'}</p>
                 </div>
               ) : (

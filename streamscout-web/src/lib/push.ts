@@ -69,3 +69,22 @@ export async function sendTestPush(delaySeconds: number): Promise<PushTestResult
   if (!res.ok) throw new Error('The test could not be sent. Try again.')
   return (await res.json()) as PushTestResult
 }
+
+/** Checks this phone without involving the push service: permission, service worker, saved subscription, and a notification shown locally. */
+export async function checkThisDevice(): Promise<string> {
+  if (!pushSupported()) return 'This browser cannot receive push notifications.'
+  const parts = [`Permission: ${Notification.permission}`]
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/sw.js')
+    parts.push(`Service worker: ${reg?.active ? 'active' : reg ? 'installing' : 'not registered'}`)
+    const sub = await reg?.pushManager.getSubscription()
+    parts.push(`Push address: ${sub ? 'saved in this browser' : 'missing'}`)
+    if (reg && Notification.permission === 'granted') {
+      await reg.showNotification('StreamScout local check', { body: 'If you can see this, this phone can show notifications.', icon: '/favicon.svg', tag: 'local-check' })
+      parts.push('A local notification was just shown. Look at the top of your screen.')
+    }
+  } catch (e) {
+    parts.push(`Error: ${e instanceof Error ? e.message : 'unknown'}`)
+  }
+  return parts.join('. ')
+}
