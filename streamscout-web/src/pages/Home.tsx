@@ -18,6 +18,14 @@ function Hero({ items }: { items: TitleCardData[] }) {
 const count = items.length
 const [i, setI] = useState(0)
 const [paused, setPaused] = useState(false)
+// The slow zoom on the active picture starts one frame after the first paint, so the first slide zooms too.
+const [zoomReady, setZoomReady] = useState(false)
+const hasItems = items.length > 0
+useEffect(() => {
+if (!hasItems) return
+const id = requestAnimationFrame(() => requestAnimationFrame(() => setZoomReady(true)))
+return () => cancelAnimationFrame(id)
+}, [hasItems])
 const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
 const suppressClick = useRef(false)
 const go = useCallback((n: number) => setI((cur) => (count ? (((n === Infinity ? cur + 1 : n === -Infinity ? cur - 1 : n) % count) + count) % count : 0)), [count])
@@ -80,7 +88,12 @@ alt=""
 draggable={false}
 loading={n === 0 ? 'eager' : 'lazy'}
 fetchPriority={n === 0 ? 'high' : 'auto'}
-className={cn('absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-[1600ms] ease-in-out', n === i ? 'opacity-100' : 'opacity-0')}
+className={cn(
+'absolute inset-0 h-full w-full object-cover object-top will-change-transform',
+n === i
+? cn('opacity-100 [transition:opacity_1600ms_ease-in-out,transform_11000ms_cubic-bezier(.25,.6,.3,1)]', zoomReady ? 'scale-[1.12]' : 'scale-100')
+: 'scale-100 opacity-0 [transition:opacity_1600ms_ease-in-out,transform_0s_linear_1600ms]',
+)}
 aria-hidden
 />
 ))}
