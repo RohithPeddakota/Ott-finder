@@ -74,7 +74,7 @@ if (e.key === 'ArrowLeft') go(-Infinity)
 <div className="absolute inset-0 -z-20">
 {items.map((it, n) => (
 <img
-key={it.id}
+key={`${it.media_type}-${it.id}`}
 src={it.backdrop ?? ''}
 alt=""
 draggable={false}
@@ -88,7 +88,7 @@ aria-hidden
 <div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/50 to-transparent" />
 <div className="absolute inset-0 -z-10 bg-gradient-to-r from-bg via-bg/60 to-transparent sm:via-bg/40" />
 <div className="mx-auto flex min-h-[26rem] max-w-7xl flex-col justify-end px-4 pb-10 pt-24 sm:min-h-[34rem] sm:px-20 sm:pb-14">
-<div key={item.id} className="max-w-xl animate-fade-up">
+<div key={`${item.media_type}-${item.id}`} className="max-w-xl animate-fade-up">
 <p className="text-xs font-semibold uppercase tracking-wide text-accent">{item.media_type === 'tv' ? 'Trending web series' : 'Trending movie'}</p>
 <h2 className="mt-1 text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">{item.title}</h2>
 <p className="mt-1 text-sm font-medium text-muted">{[item.year, item.media_type === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join(' · ')}</p>
@@ -105,7 +105,7 @@ aria-hidden
 {count > 1 && (
 <div className="mt-6 flex items-center gap-1.5" role="group" aria-label="Choose a featured title">
 {items.map((it, n) => (
-<button key={it.id} type="button" aria-label={`Show ${it.title}`} aria-current={n === i} onClick={() => go(n)} className={cn('h-1.5 rounded-full transition-all duration-500', n === i ? 'w-8 bg-accent' : 'w-4 bg-fg/30 hover:bg-fg/60')} />
+<button key={`${it.media_type}-${it.id}`} type="button" aria-label={`Show ${it.title}`} aria-current={n === i} onClick={() => go(n)} className={cn('h-1.5 rounded-full transition-all duration-500', n === i ? 'w-8 bg-accent' : 'w-4 bg-fg/30 hover:bg-fg/60')} />
 ))}
 </div>
 )}

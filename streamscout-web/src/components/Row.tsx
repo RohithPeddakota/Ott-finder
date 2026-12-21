@@ -67,7 +67,7 @@ See all
 </div>
 ) : items && items.length > 0 ? (
 <div className="group/row relative">
-<div ref={scroller} onScroll={onScroll} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-3 pt-1 sm:-mx-6 sm:scroll-px-6 sm:px-6">
+<div ref={scroller} onScroll={onScroll} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-8 pt-4 -mt-3 -mb-5 sm:-mx-6 sm:scroll-px-6 sm:px-6">
 {items.map((item, i) => (
 <TitleCard key={`${item.media_type}-${item.id}`} item={item} delay={i} className={`${cardW} shrink-0 snap-start`} />
 ))}
