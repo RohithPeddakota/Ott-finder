@@ -8,6 +8,8 @@ import { api } from '../lib/api'
 import type { AvailabilityEntry, MediaType } from '../lib/types'
 import { cn, formatDateTime, safeHref } from '../lib/utils'
 import { ErrorState } from './ErrorState'
+/** Off until an approved ticketing affiliate link is set up. */
+const BOOK_TICKETS_ENABLED = false
 const FALLBACK_REGIONS = [
 { code: 'IN', name: 'India' },
 { code: 'US', name: 'United States' },
@@ -241,7 +243,7 @@ This title hasn&apos;t been released yet and no platform has listed it in {regio
 This movie is playing in theatres now. It isn&apos;t on any streaming platform in {regionName} yet. We&apos;ll show where to watch once it arrives on OTT.
 </Banner>
 )}
-{data.status === 'in_theatres' && (
+{BOOK_TICKETS_ENABLED && data.status === 'in_theatres' && (
 <div className="flex flex-wrap items-center gap-3">
 <a
 href={`https://www.google.com/search?q=${encodeURIComponent(`${title} movie tickets ${regionName}`)}`}
