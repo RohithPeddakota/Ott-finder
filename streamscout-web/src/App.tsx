@@ -31,7 +31,7 @@ export default function App() {
 useUpdateCheck()
 const { pathname } = useLocation()
 const { user, available } = useAuth()
-const publicPage = pathname === '/privacy' || pathname === '/terms'
+const publicPage = /^\/(privacy|terms)\/?$/.test(pathname)
 if (REQUIRE_LOGIN_TO_ENTER && available && !user && !publicPage) {
 return (
 <>

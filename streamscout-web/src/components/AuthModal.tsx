@@ -148,11 +148,11 @@ Mobile number
 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
 <span>
 I agree to the{' '}
-<Link to="/terms" target="_blank" className="font-semibold text-accent hover:underline">
+<Link to="/terms/" target="_blank" className="font-semibold text-accent hover:underline">
 Terms of use
 </Link>{' '}
 and the{' '}
-<Link to="/privacy" target="_blank" className="font-semibold text-accent hover:underline">
+<Link to="/privacy/" target="_blank" className="font-semibold text-accent hover:underline">
 Privacy policy
 </Link>
 </span>
@@ -179,11 +179,11 @@ Use a different number
 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
 <span>
 I agree to the{' '}
-<Link to="/terms" target="_blank" className="font-semibold text-accent hover:underline">
+<Link to="/terms/" target="_blank" className="font-semibold text-accent hover:underline">
 Terms of use
 </Link>{' '}
 and the{' '}
-<Link to="/privacy" target="_blank" className="font-semibold text-accent hover:underline">
+<Link to="/privacy/" target="_blank" className="font-semibold text-accent hover:underline">
 Privacy policy
 </Link>
 </span>
