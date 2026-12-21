@@ -27,7 +27,7 @@ from .titles import TitleService
 log = logging.getLogger("alerts")
 
 IST = timezone(timedelta(hours=5, minutes=30))
-DIGEST_FROM_HOUR = 9  # IST: nobody wants a digest at night
+DIGEST_FROM_HOUR = 0  # IST: digest and language alerts start from midnight
 MAX_PUSH_PER_DEVICE = 5  # per run; the in-app bell still gets every notification
 FRESH_DAYS = 3  # "new on OTT" means it reached a platform in the last few days
 

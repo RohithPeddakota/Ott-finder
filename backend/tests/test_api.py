@@ -503,15 +503,18 @@ def test_day_before_after_release_digest_and_language_stages():
     assert len(lang) == 1 and lang[0]["p_title"] == "Telugu Film" and "Telugu" in lang[0]["p_body"]
 
 
-def test_digest_waits_until_morning_and_pushes_are_capped_per_device():
+def test_digest_start_hour_gate_and_pushes_are_capped_per_device(monkeypatch):
     import asyncio
     import json
     from datetime import datetime
 
     import httpx
+    import app.alerts as alerts_mod
     from app.alerts import IST, MAX_PUSH_PER_DEVICE, run_alert_check
     from app.config import Settings
 
+    assert alerts_mod.DIGEST_FROM_HOUR == 0  # starts at midnight IST
+    monkeypatch.setattr(alerts_mod, "DIGEST_FROM_HOUR", 9)  # the gate itself still works for any start hour
     early = datetime(2026, 12, 21, 6, 0, tzinfo=IST)
     calls: list[str] = []
 
