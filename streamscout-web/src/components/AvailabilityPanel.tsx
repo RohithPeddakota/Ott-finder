@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, ExternalLink, Globe2, Info, Play, SearchX, Tv2 } from 'lucide-react'
+import { CalendarClock, Clapperboard, ExternalLink, Globe2, Info, Play, SearchX, Tv2 } from 'lucide-react'
 import { useState } from 'react'
 import { AFFILIATE_ENABLED, FIRE_TV_URL, PRIME_PLANS_URL, REQUIRE_LOGIN_FOR_AVAILABILITY } from '../config'
 import { useAuth } from '../context/AuthContext'
@@ -234,6 +234,11 @@ data && (
 {data.status === 'coming_soon' && (
 <Banner icon={<CalendarClock className="h-5 w-5" aria-hidden />} title="Coming soon">
 This title hasn&apos;t been released yet and no platform has listed it in {regionName}.
+</Banner>
+)}
+{data.status === 'in_theatres' && (
+<Banner icon={<Clapperboard className="h-5 w-5" aria-hidden />} title="In theatres">
+This movie is playing in theatres now. It isn&apos;t on any streaming platform in {regionName} yet. We&apos;ll show where to watch once it arrives on OTT.
 </Banner>
 )}
 {data.status === 'not_available' && (

@@ -162,7 +162,7 @@ class AvailabilityEntry(BaseModel):
 
 class Availability(BaseModel):
     region: str
-    status: Literal["available", "coming_soon", "not_available", "unknown"]
+    status: Literal["available", "coming_soon", "in_theatres", "not_available", "unknown"]
     entries: list[AvailabilityEntry] = []
     fetched_at: datetime
     sources: list[str] = []

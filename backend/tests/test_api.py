@@ -537,3 +537,26 @@ def test_digest_waits_until_morning_and_pushes_are_capped_per_device():
     out = asyncio.run(go())
     assert out["errors"] == 0 and "digest_users" not in calls
     assert MAX_PUSH_PER_DEVICE == 5
+
+
+def test_in_theatres_detection():
+    from datetime import date
+
+    from app.titles import in_theatres
+
+    today = date(2026, 12, 21)
+
+    def raw(rows, release="2026-12-12"):
+        return {"release_date": release, "release_dates": {"results": [{"iso_3166_1": "IN", "release_dates": rows}]}}
+
+    cinema = {"type": 3, "release_date": "2026-12-12T00:00:00.000Z"}
+    assert in_theatres(raw([cinema]), "IN", today)
+    # a digital release already happened: not in theatres any more
+    assert not in_theatres(raw([cinema, {"type": 4, "release_date": "2026-12-19T00:00:00.000Z"}]), "IN", today)
+    # a digital date still in the future does not stop it being in theatres
+    assert in_theatres(raw([cinema, {"type": 4, "release_date": "2027-01-10T00:00:00.000Z"}]), "IN", today)
+    # too old, or not out yet
+    assert not in_theatres(raw([{"type": 3, "release_date": "2026-06-01T00:00:00.000Z"}], "2026-06-01"), "IN", today)
+    assert not in_theatres(raw([{"type": 3, "release_date": "2027-01-01T00:00:00.000Z"}], "2027-01-01"), "IN", today)
+    # no cinema row for the region: falls back to the main release date
+    assert in_theatres(raw([]), "IN", today)

@@ -138,7 +138,7 @@ source: 'motn' | 'watchmode' | 'justwatch'
 }
 export interface Availability {
 region: string
-status: 'available' | 'coming_soon' | 'not_available' | 'unknown'
+status: 'available' | 'coming_soon' | 'in_theatres' | 'not_available' | 'unknown'
 entries: AvailabilityEntry[]
 fetched_at: string
 sources: string[]

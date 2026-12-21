@@ -1,7 +1,7 @@
 """Title details, ratings and OTT availability."""
 
 import asyncio
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from .catalog import CatalogService, img, parse_year
@@ -22,6 +22,29 @@ from .schemas import (
 )
 
 _PENDING_STATUSES = {"Planned", "In Production", "Post Production", "Rumored"}
+THEATRE_WINDOW_DAYS = 90
+
+
+def in_theatres(raw: dict[str, Any], region: str, today: date | None = None) -> bool:
+    """True for a movie TMDB lists as released in cinemas (type 2 or 3) within the last 90 days, with no digital/physical/TV release (type 4 to 6) on or before today."""
+    today = today or date.today()
+    rows: list[dict[str, Any]] = []
+    for entry in (raw.get("release_dates") or {}).get("results", []):
+        if entry.get("iso_3166_1") == region:
+            rows = entry.get("release_dates") or []
+    def day(rd: dict[str, Any]) -> date | None:
+        try:
+            return date.fromisoformat(str(rd.get("release_date"))[:10])
+        except ValueError:
+            return None
+    theatrical = [d for rd in rows if rd.get("type") in (2, 3) and (d := day(rd))]
+    if not theatrical:
+        # TMDB has no cinema date for this region: fall back to the film's main release date
+        d = day({"release_date": raw.get("release_date") or ""})
+        theatrical = [d] if d else []
+    if not theatrical or min(theatrical) > today or min(theatrical) < today - timedelta(days=THEATRE_WINDOW_DAYS):
+        return False
+    return not any(rd.get("type") in (4, 5, 6) and (d := day(rd)) and d <= today for rd in rows)
 _TMDB_KIND = {"flatrate": "stream", "free": "free", "ads": "free", "rent": "rent", "buy": "buy"}
 _WATCHMODE_KIND = {"sub": "stream", "free": "free", "rent": "rent", "buy": "buy"}
 _MOTN_KIND = {"subscription": "stream", "addon": "stream", "free": "free", "rent": "rent", "buy": "buy"}
@@ -397,6 +420,8 @@ class TitleService:
             status = "unknown"
         elif upcoming:
             status = "coming_soon"
+        elif movie and in_theatres(raw, region):
+            status = "in_theatres"
         else:
             status = "not_available"
         return Availability(
