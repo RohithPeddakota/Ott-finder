@@ -23,7 +23,7 @@ export default function Privacy() {
           <ul className="mt-1">
             <li>You can search and browse without an account. Nothing is tied to you then.</li>
             <li>If you sign in, we keep your lists, ratings and alert choices so they follow you between devices.</li>
-            <li>We do not sell your data, we do not show advertising, and we do not use it for anything except running StreamScout.</li>
+            <li>We do not sell your data, and we do not use your account data for anything except running StreamScout. StreamScout may show Google AdSense ads in the future; see Cookies below.</li>
           </ul>
         </section>
 
@@ -94,7 +94,7 @@ export default function Privacy() {
             </li>
           </ul>
           <p className="mt-2">
-            We do not use advertising or tracking cookies. You can clear these items in your browser settings. You will be signed out and your settings will reset.
+            Google AdSense: StreamScout is connected to Google AdSense so it can show ads in the future. Google and its partners may use cookies and your IP address to serve and measure ads. You can manage ad personalisation at google.com/settings/ads. We do not use advertising cookies ourselves, and we never give Google your account details. You can clear these items in your browser settings. You will be signed out and your settings will reset.
           </p>
         </section>
 
