@@ -40,6 +40,9 @@ export default function Privacy() {
               <b>Release alerts.</b> The titles you follow (adding a title to your watchlist follows it) and your alert choices: the daily new-on-OTT digest, day-before and after-release reminders, and favourite languages. We use them to decide which notifications to send you.
             </li>
             <li>
+              <b>Your taste.</b> The content languages and favourite actors and actresses you choose, if you choose any. We use them only to arrange your home page. You can change them any time in Profile, Settings, and they are deleted with your account.
+            </li>
+            <li>
               <b>Notifications.</b> The alerts we send you appear in the bell in the top bar until you dismiss them.
             </li>
             <li>
@@ -129,7 +132,7 @@ export default function Privacy() {
         <section>
           <h2>How long we keep it</h2>
           <p>
-            We keep your account information, lists, ratings and alert choices until you remove them or delete your account. Search words are kept without any link to you. You can remove saved titles and ratings from your Library whenever you like, and dismiss notifications from the bell.
+            We keep your account information, lists, ratings, taste picks and alert choices until you remove them or delete your account. Search words are kept without any link to you. You can remove saved titles and ratings from your Library whenever you like, and dismiss notifications from the bell.
           </p>
         </section>
 

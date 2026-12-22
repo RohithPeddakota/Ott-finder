@@ -204,3 +204,11 @@ recent: ScheduleItem[]
 errors: string[]
 }
 
+
+export interface PersonHit {
+id: number
+name: string
+department: string | null
+profile: string | null
+known_for: string[]
+}

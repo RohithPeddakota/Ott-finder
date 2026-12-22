@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { ErrorState } from '../components/ErrorState'
 import { Row } from '../components/Row'
 import { TasteRows } from '../components/TasteRows'
+import { useTaste } from '../context/TasteContext'
 import { useLibrary } from '../context/LibraryContext'
 import { useRegion } from '../context/RegionContext'
 import { api } from '../lib/api'
@@ -136,6 +137,26 @@ aria-hidden
 </section>
 )
 }
+// One row per favourite actor or actress the person picked, built from TMDB's own "known for" list.
+function PersonRow({ id, name }: { id: number; name: string }) {
+const q = useQuery({ queryKey: ['person', id], queryFn: () => api.person(id), staleTime: 30 * 60_000, retry: 1 })
+const items = (q.data?.known_for?.length ? q.data.known_for : q.data?.filmography ?? []).slice(0, 20)
+if (q.isSuccess && items.length === 0) return null
+return (
+<Row
+title={`Because you like ${name}`}
+viewAllHref={`/person/${id}`}
+items={items}
+loading={q.isPending}
+error={q.isError ? q.error : undefined}
+onRetry={() => void q.refetch()}
+/>
+)
+}
+function FavouritePeopleRows() {
+const { people } = useTaste()
+return <>{people.slice(0, 4).map((p) => <PersonRow key={p.id} id={p.id} name={p.name} />)}</>
+}
 function Personalized() {
 const lib = useLibrary()
 const seeds = useMemo(() => {
@@ -237,7 +258,7 @@ onRetry={() => void (genres.isError ? genres.refetch() : items.refetch())}
 // Latest movies per language, in this order (matches the API's list). Each row loads only when it nears the screen.
 const LANG_ROWS = [
 ['te', 'Telugu'], ['ta', 'Tamil'], ['hi', 'Hindi'], ['ml', 'Malayalam'], ['en', 'English'],
-['bn', 'Bengali'], ['mr', 'Marathi'], ['pa', 'Punjabi'], ['ko', 'Korean'], ['ja', 'Japanese'],
+['kn', 'Kannada'], ['bn', 'Bengali'], ['mr', 'Marathi'], ['pa', 'Punjabi'], ['ko', 'Korean'], ['ja', 'Japanese'],
 ] as const
 function LanguageRow({ code, name, region }: { code: string; name: string; region: string }) {
 const holder = useRef<HTMLDivElement>(null)
@@ -274,6 +295,7 @@ onRetry={() => void q.refetch()}
 
 export default function Home() {
 const { region } = useRegion()
+const taste = useTaste()
 const home = useQuery({ queryKey: ['home', region], queryFn: () => api.home(region), staleTime: 60_000, refetchOnMount: 'always', refetchOnWindowFocus: true })
 const s = home.data?.sections
 const loading = home.isPending
@@ -298,7 +320,8 @@ return (
 <Row large title="Trending Movies" viewAllHref="/browse?type=movie&sort=popularity" {...common('trending_movies')} />
 <Row large title="Trending Web Series" viewAllHref="/browse?type=tv&sort=popularity" {...common('trending_series')} />
 <Row title="Popular on OTT Today" subtitle={`Most-watched titles streaming in ${region}`} {...common('popular_on_ott')} />
-{LANG_ROWS.map(([code, name]) => (
+<FavouritePeopleRows />
+{[...LANG_ROWS].sort((a, b) => Number(taste.languages.includes(b[0])) - Number(taste.languages.includes(a[0]))).map(([code, name]) => (
 <LanguageRow key={code} code={code} name={name} region={region} />
 ))}
 <Personalized />

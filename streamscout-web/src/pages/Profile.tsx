@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
 import { AlertPrefs } from '../components/AlertPrefs'
+import { TasteSettings } from '../components/TasteSettings'
 import { DeleteAccount } from '../components/DeleteAccount'
 import { TrailerSettings } from '../components/TrailerSettings'
 import { MotionSwitch } from '../components/MotionToggle'
@@ -219,6 +220,7 @@ return (
 )}
 {tab === 'settings' && (
 <>
+<TasteSettings />
 <AlertPrefs />
 <section className="card-surface p-5" aria-labelledby="motion-h">
 <h2 id="motion-h" className="text-lg font-bold">Animations</h2>

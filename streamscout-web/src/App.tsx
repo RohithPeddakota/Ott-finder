@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { AuthModal } from './components/AuthModal'
+import { TasteOnboarding } from './components/TasteOnboarding'
 import { LIVE_TV_ENABLED, REQUIRE_LOGIN_TO_ENTER } from './config'
 import { useAuth } from './context/AuthContext'
 import ComingSoon from './pages/ComingSoon'
@@ -86,6 +87,7 @@ return (
 <Footer />
 <CookieNotice />
 <AuthModal />
+<TasteOnboarding />
 </div>
 )
 }
