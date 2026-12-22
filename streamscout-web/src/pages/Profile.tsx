@@ -240,7 +240,7 @@ return (
 </section>
 <section className="card-surface p-5" aria-labelledby="trailer-h">
 <h2 id="trailer-h" className="text-lg font-bold">Trailers</h2>
-<p className="mt-1 text-sm text-muted">Press and hold a poster to play its trailer, with sound, while you hold. Opening a title from a poster also starts its trailer. Saved on this device.</p>
+<p className="mt-1 text-sm text-muted">Press and hold a poster to play its trailer, with sound, while you hold. Opening a title doesn't start a trailer. Saved on this device.</p>
 <AutoTrailerSwitch className="mt-3 rounded-2xl border border-line bg-surface2/60 px-4 py-2.5" />
 </section>
 <VoiceSettings />

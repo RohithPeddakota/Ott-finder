@@ -1,6 +1,7 @@
 import { Star, Tv, X } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { autoTrailerOn } from '../lib/autoTrailer'
@@ -26,6 +27,11 @@ const timer = useRef<number | undefined>(undefined)
 const qc = useQueryClient()
 const [peek, setPeek] = useState(false)
 const [clip, setClip] = useState<{ key: string; embed: string } | null>(null)
+type Rect = { left: number; top: number; width: number; height: number }
+// The wide player grows out of the poster's own rectangle and shrinks back into it on release.
+const [panel, setPanel] = useState<{ from: Rect; to: Rect; open: boolean } | null>(null)
+const boxRef = useRef<HTMLDivElement>(null)
+const panelTimer = useRef<number | undefined>(undefined)
 const holdTimer = useRef<number | undefined>(undefined)
 const releaseTimer = useRef<number | undefined>(undefined)
 const held = useRef(false)
@@ -36,6 +42,7 @@ return () => {
 window.clearTimeout(timer.current)
 window.clearTimeout(holdTimer.current)
 window.clearTimeout(releaseTimer.current)
+window.clearTimeout(panelTimer.current)
 }
 }, [])
 function holdStart(e: PointerEvent<HTMLAnchorElement>) {
@@ -56,7 +63,24 @@ void qc
 .fetchQuery({ queryKey: ['title', item.media_type, item.id], queryFn: () => api.title(item.media_type, item.id), staleTime: 5 * 60_000 })
 .then((d) => {
 const v = d.trailer ?? d.videos[0]
-if (v && pressing.current) setClip({ key: v.key, embed: v.embed_url })
+if (v && pressing.current && boxRef.current) {
+const r = boxRef.current.getBoundingClientRect() // includes the hover grow, so the player starts exactly where the poster looks
+const vw = window.innerWidth
+const vh = window.innerHeight
+const width = Math.min(Math.max(r.width * 2.6, 320), vw - 24)
+const height = (width * 9) / 16
+const to = {
+width,
+height,
+left: Math.min(Math.max(r.left + r.width / 2 - width / 2, 12), vw - width - 12),
+top: Math.min(Math.max(r.top + r.height / 2 - height / 2, 12), vh - height - 64),
+}
+window.clearTimeout(panelTimer.current)
+setPanel({ from: { left: r.left, top: r.top, width: r.width, height: r.height }, to, open: false })
+// two frames later the rectangle changes, so the browser animates the growth
+requestAnimationFrame(() => requestAnimationFrame(() => setPanel((p) => (p ? { ...p, open: true } : p))))
+setClip({ key: v.key, embed: v.embed_url })
+}
 })
 .catch(() => undefined)
 }, touch ? 350 : 450)
@@ -75,6 +99,9 @@ window.clearTimeout(holdTimer.current)
 holdTimer.current = undefined
 pressing.current = false
 setClip(null) // the trailer stops (and its sound with it) the moment the press ends
+setPanel((p) => (p ? { ...p, open: false } : p)) // the player shrinks back into the poster
+window.clearTimeout(panelTimer.current)
+panelTimer.current = window.setTimeout(() => setPanel(null), 750)
 if (!held.current) return
 // keep the grown preview up a little after release; the click that follows is swallowed in onClick
 releaseTimer.current = window.setTimeout(
@@ -97,32 +124,22 @@ if (popping) return
 const rect = e.currentTarget.getBoundingClientRect()
 setRipple({ x: e.clientX - rect.left, y: e.clientY - rect.top, key: Date.now() })
 setPopping(true)
-timer.current = window.setTimeout(() => navigate(path, { state: { autoplay: true } }), 230)
+timer.current = window.setTimeout(() => navigate(path), 230)
 }
 return (
 <div className={cn('group relative animate-card-in [@media(hover:hover)]:hover:z-20', className ?? 'w-full')} style={{ animationDelay: `${Math.min(delay, 10) * 90}ms` }}>
 <Link to={path} onClick={onClick} onPointerDown={holdStart} onPointerMove={holdMove} onPointerUp={holdEnd} onPointerCancel={holdEnd} onPointerLeave={(e) => { if (e.pointerType === 'mouse' && pressing.current) holdEnd(e) }} onContextMenu={(e) => { if (held.current || holdTimer.current) e.preventDefault() }} className="block select-none rounded-2xl [-webkit-touch-callout:none]" aria-label={`${item.title}${item.year ? ` (${item.year})` : ''}`}>
 <div
+ref={boxRef}
+style={panel ? { transitionDelay: '0ms' } : undefined}
 className={cn(
-'relative overflow-hidden rounded-2xl border border-white/15 shadow-card transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[.97] [@media(hover:hover)]:group-hover:scale-[1.15] [@media(hover:hover)]:group-hover:border-white/40 [@media(hover:hover)]:group-hover:shadow-[0_26px_50px_-12px_rgb(0_0_0/.85)] [@media(hover:hover)]:group-hover:delay-300',
+'relative overflow-hidden rounded-2xl border border-white/15 shadow-card transition-[transform,box-shadow,border-color,opacity] duration-500 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[.97] [@media(hover:hover)]:group-hover:scale-[1.15] [@media(hover:hover)]:group-hover:border-white/40 [@media(hover:hover)]:group-hover:shadow-[0_26px_50px_-12px_rgb(0_0_0/.85)] [@media(hover:hover)]:group-hover:delay-300',
+panel?.open && '!opacity-0',
 peek && 'scale-[1.15] border-white/40 shadow-[0_26px_50px_-12px_rgb(0_0_0/.85)]',
 popping && 'animate-pop-out shadow-[0_0_0_2px_rgb(var(--c-accent)/.8),0_26px_60px_-12px_rgb(var(--c-accent)/.55)]',
 )}
 >
 <Poster src={item.poster} alt={item.title} rounded="rounded-none" className="" />
-{clip && (
-<div className="pointer-events-none absolute inset-0 z-10 overflow-hidden bg-black" aria-hidden>
-<iframe
-key={clip.key}
-src={`${clip.embed}?autoplay=1&controls=0&playsinline=1&rel=0&modestbranding=1&disablekb=1&loop=1&playlist=${clip.key}`}
-title={`${item.title} trailer`}
-allow="autoplay; encrypted-media"
-referrerPolicy="strict-origin-when-cross-origin"
-tabIndex={-1}
-className="absolute left-1/2 top-1/2 h-full w-[270%] max-w-none -translate-x-1/2 -translate-y-1/2"
-/>
-</div>
-)}
 {ripple && (
 <span
 key={ripple.key}
@@ -165,6 +182,43 @@ peek && 'translate-y-0 opacity-100',
 </p>
 </div>
 </Link>
+{panel &&
+createPortal(
+<div
+className="pointer-events-none fixed z-[95] overflow-hidden rounded-2xl border border-white/20 bg-black shadow-[0_30px_80px_-10px_rgb(0_0_0/.9)] transition-[left,top,width,height] duration-[700ms] ease-[cubic-bezier(.2,.8,.2,1)]"
+style={panel.open ? panel.to : panel.from}
+aria-hidden
+>
+{item.poster && (
+<img
+src={item.poster}
+alt=""
+className={cn('absolute inset-0 h-full w-full object-cover transition-opacity duration-500', panel.open && clip ? 'opacity-0 delay-500' : 'opacity-100')}
+/>
+)}
+{clip && panel.open && (
+<iframe
+key={clip.key}
+src={`${clip.embed}?autoplay=1&controls=0&playsinline=1&rel=0&modestbranding=1&disablekb=1&loop=1&playlist=${clip.key}`}
+title={`${item.title} trailer`}
+allow="autoplay; encrypted-media"
+referrerPolicy="strict-origin-when-cross-origin"
+tabIndex={-1}
+className="absolute inset-0 h-full w-full animate-[fadein_.6s_.35s_backwards]"
+/>
+)}
+<p
+className={cn(
+'absolute inset-x-0 bottom-0 line-clamp-1 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2 pt-8 text-sm font-semibold text-white transition-opacity duration-500',
+panel.open ? 'opacity-100 delay-500' : 'opacity-0',
+)}
+>
+{item.title}
+{item.year ? ` (${item.year})` : ''}
+</p>
+</div>,
+document.body,
+)}
 {onRemove && (
 <button
 type="button"

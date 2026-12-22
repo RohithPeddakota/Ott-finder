@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Calendar, Clock, ExternalLink, Globe, Languages, Play, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { AvailabilityPanel } from '../components/AvailabilityPanel'
 import { ErrorState } from '../components/ErrorState'
 import { AlertButton } from '../components/AlertButton'
@@ -12,7 +12,6 @@ import { RatingsPanel } from '../components/RatingsPanel'
 import { Row } from '../components/Row'
 import { ShareButton } from '../components/ShareButton'
 import { TrailerModal } from '../components/TrailerModal'
-import { autoTrailerOn } from '../lib/autoTrailer'
 import { useLibrary } from '../context/LibraryContext'
 import { api } from '../lib/api'
 import type { MediaType, TitleDetail as Detail } from '../lib/types'
@@ -46,16 +45,6 @@ return (
 }
 function Body({ d }: { d: Detail }) {
 const [trailerOpen, setTrailerOpen] = useState(false)
-const location = useLocation()
-const navigate = useNavigate()
-// Opened from a poster: start the trailer, then clear the flag so a refresh or Back doesn't start it again.
-useEffect(() => {
-const from = location.state as { autoplay?: boolean } | null
-if (!from?.autoplay) return
-navigate(location.pathname + location.search, { replace: true, state: null })
-if (d.videos.length > 0 && autoTrailerOn()) setTrailerOpen(true)
-// eslint-disable-next-line react-hooks/exhaustive-deps
-}, [d.id, d.media_type])
 const lib = useLibrary()
 const { addRecent } = lib
 useEffect(() => {

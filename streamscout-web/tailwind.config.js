@@ -29,6 +29,7 @@ pop: { '0%': { opacity: 0, transform: 'scale(.96)' }, '100%': { opacity: 1, tran
 },
 page: { '0%': { opacity: 0, transform: 'translateY(18px) scale(.985)' }, '100%': { opacity: 1, transform: 'none' } },
 'card-in': { '0%': { opacity: 0, transform: 'translateY(14px)' }, '100%': { opacity: 1, transform: 'none' } },
+fadein: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
 'row-in': { '0%': { opacity: 0, transform: 'translateY(18px)' }, '100%': { opacity: 1, transform: 'none' } },
 'fade-only': { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
 'hero-fade': { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
