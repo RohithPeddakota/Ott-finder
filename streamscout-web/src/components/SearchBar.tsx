@@ -14,6 +14,7 @@ key: string
 label: string
 sub?: string
 poster?: string | null
+avatar?: string | null // set for people: shown as a round photo
 href: string
 term?: string
 }
@@ -39,19 +40,35 @@ queryFn: ({ signal }) => api.suggest(q, signal),
 enabled: typed && open,
 staleTime: 5 * 60_000,
 })
+// Actors and actresses matching the same words. Failing quietly: the title suggestions are the main result.
+const people = useQuery({
+queryKey: ['people', q],
+queryFn: () => api.searchPeople(q),
+enabled: typed && open,
+staleTime: 10 * 60_000,
+retry: false,
+})
 const trending = useTrendingSearches()
 // Fallback when no one has searched yet (or accounts are disabled): TMDB's trending titles, labelled as such.
 const home = useQuery({ queryKey: ['home', region], queryFn: () => api.home(region), enabled: open && !typed, staleTime: 5 * 60_000 })
 const showTrendingTerms = (trending.data?.length ?? 0) > 0
 const options: Option[] = useMemo(() => {
 if (typed) {
-return (suggestions.data ?? []).map((s) => ({
+const titles: Option[] = (suggestions.data ?? []).map((s) => ({
 key: `${s.media_type}-${s.id}`,
 label: s.title,
 sub: `${s.year ?? 'TBA'} · ${s.media_type === 'tv' ? 'Series' : 'Movie'}`,
 poster: s.poster,
 href: titlePath(s.media_type, s.id),
 }))
+const folks: Option[] = (people.data ?? []).slice(0, 3).map((x) => ({
+key: `person-${x.id}`,
+label: x.name,
+sub: x.known_for.length ? `${x.department === 'Acting' ? 'Actor' : (x.department ?? 'Person')} · ${x.known_for.slice(0, 2).join(', ')}` : (x.department ?? 'Person'),
+avatar: x.profile ?? '',
+href: `/person/${x.id}`,
+}))
+return [...titles, ...folks]
 }
 if (showTrendingTerms) {
 return (trending.data ?? []).map((t) => ({ key: t, label: t, href: `/browse?q=${encodeURIComponent(t)}`, term: t }))
@@ -63,7 +80,7 @@ sub: `${m.year ?? 'TBA'} · Movie`,
 poster: m.poster,
 href: titlePath(m.media_type, m.id),
 }))
-}, [typed, suggestions.data, showTrendingTerms, trending.data, home.data])
+}, [typed, suggestions.data, people.data, showTrendingTerms, trending.data, home.data])
 useEffect(() => {
 setActive(-1)
 }, [q, open])
@@ -103,7 +120,7 @@ submit()
 setOpen(false)
 }
 }
-const loading = typed && suggestions.isFetching
+const loading = typed && (suggestions.isFetching || people.isFetching)
 const listId = `${id}-list`
 return (
 <div ref={rootRef} className={cn('relative w-full', className)}>
@@ -122,7 +139,7 @@ aria-expanded={open}
 aria-controls={listId}
 aria-autocomplete="list"
 aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
-aria-label="Search movies and web series"
+aria-label="Search movies, web series and actors"
 value={value}
 onChange={(e) => {
 setValue(e.target.value)
@@ -130,7 +147,7 @@ setOpen(true)
 }}
 onFocus={() => setOpen(true)}
 onKeyDown={onKeyDown}
-placeholder="Search movies & web series…"
+placeholder="Search movies, series & actors…"
 className={cn('min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted', large ? 'text-base' : 'text-sm')}
 autoComplete="off"
 enterKeyHint="search"
@@ -196,7 +213,7 @@ Search
 </p>
 )}
 {typed && suggestions.isError && <p className="px-3 py-3 text-sm text-muted">Couldn&apos;t load suggestions. Press Enter to search anyway.</p>}
-{typed && !suggestions.isFetching && !suggestions.isError && options.length === 0 && (
+{typed && !suggestions.isFetching && !people.isFetching && !suggestions.isError && options.length === 0 && (
 <p className="px-3 py-3 text-sm text-muted">No matches for &ldquo;{q}&rdquo;.</p>
 )}
 {options.map((o, i) => (
@@ -210,7 +227,13 @@ onMouseEnter={() => setActive(i)}
 onClick={() => go(o.href, o.term)}
 className={cn('flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition', i === active ? 'bg-surface2' : 'hover:bg-surface2')}
 >
-{o.poster !== undefined ? (
+{o.avatar !== undefined ? (
+o.avatar ? (
+<img src={o.avatar} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-full border border-line object-cover" />
+) : (
+<span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface2 text-xs font-bold text-muted">{o.label.slice(0, 1)}</span>
+)
+) : o.poster !== undefined ? (
 <Poster src={o.poster} alt={o.label} className="w-9 shrink-0" rounded="rounded-md" />
 ) : (
 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface2 text-muted">

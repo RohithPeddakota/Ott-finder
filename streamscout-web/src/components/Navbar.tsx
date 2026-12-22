@@ -85,7 +85,7 @@ return cn('whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold tran
 <User className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Sign in</span>
 </button>
 )}
-<button type="button" onClick={() => setSearchOpen(true)} className="btn-ghost !p-2" aria-label="Search movies and web series">
+<button type="button" onClick={() => setSearchOpen(true)} className="btn-ghost !p-2" aria-label="Search movies, web series and actors">
 <Search className="h-5 w-5" aria-hidden />
 </button>
 </div>
