@@ -2,7 +2,6 @@ import { Bell, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAlerts } from '../context/AlertsContext'
-import { checkThisDevice } from '../lib/push'
 import { cn, titlePath } from '../lib/utils'
 
 function ago(iso: string): string {
@@ -13,9 +12,7 @@ function ago(iso: string): string {
 }
 
 export function NotificationBell() {
-  const { notifications, unread, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts, testPhoneAlerts } = useAlerts()
-  const [testing, setTesting] = useState<0 | 1 | 2>(0)
-  const [testMsg, setTestMsg] = useState('')
+  const { notifications, unread, markAllRead, dismiss, push, enablePhoneAlerts, disablePhoneAlerts } = useAlerts()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -90,27 +87,6 @@ export function NotificationBell() {
                       Turn off
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {([[1, 0, 'Send test now'], [2, 10, 'Test in 10 s']] as const).map(([id, delay, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        disabled={testing !== 0}
-                        onClick={() => {
-                          setTesting(id)
-                          setTestMsg(delay ? 'Sending in 10 seconds. You can close the site now.' : 'Sending…')
-                          void testPhoneAlerts(delay).then(setTestMsg).finally(() => setTesting(0))
-                        }}
-                        className="btn-ghost !px-2 !py-1.5 text-xs"
-                      >
-                        {testing === id ? 'Sending…' : label}
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" disabled={testing !== 0} onClick={() => { setTestMsg('Checking…'); void checkThisDevice().then(setTestMsg) }} className="btn-ghost w-full !py-1.5 text-xs">
-                    Check this phone
-                  </button>
-                  <p role="status" aria-live="polite">{testMsg || 'Send a test to check that alerts reach this phone, even when the site is closed.'}</p>
                 </div>
               ) : (
                 <button type="button" onClick={() => void enablePhoneAlerts()} className="btn-primary w-full !py-1.5 text-sm">

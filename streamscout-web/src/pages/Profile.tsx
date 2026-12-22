@@ -1,4 +1,4 @@
-import { Bookmark, Compass, Download, Loader2, Mic, Pencil, Settings, ShieldCheck, User } from 'lucide-react'
+import { Bookmark, Compass, Loader2, Mic, Pencil, Settings, ShieldCheck, User } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
@@ -128,16 +128,6 @@ const error = await updateName(value)
 if (!error) toast('Profile updated')
 return error
 }
-function exportList() {
-const data = { exported_at: new Date().toISOString(), my_list: watchlist, favourites, recently_viewed: recent }
-const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-const a = document.createElement('a')
-a.href = url
-a.download = 'streamscout-my-list.json'
-a.click()
-URL.revokeObjectURL(url)
-toast('List exported')
-}
 async function savePassword(e: FormEvent) {
 e.preventDefault()
 setPwMessage(null)
@@ -222,11 +212,6 @@ return (
 <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Sign-in method</dt><dd className="mt-0.5 font-medium">{providers.map((p) => PROVIDER_LABEL[p] ?? p).join(', ')}</dd></div>
 <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Member since</dt><dd className="mt-0.5 font-medium">{joined ?? 'Unknown'}</dd></div>
 </dl>
-</section>
-<section className="card-surface p-5" aria-labelledby="export-h">
-<h2 id="export-h" className="text-lg font-bold">Your data</h2>
-<p className="mt-1 text-sm text-muted">Download your list, favourites and recently viewed titles as a JSON file.</p>
-<button type="button" onClick={exportList} className="btn-ghost mt-4"><Download className="h-4 w-4" aria-hidden /> Export my list</button>
 </section>
 </div>
 )}
