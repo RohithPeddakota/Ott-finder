@@ -1,15 +1,26 @@
 {
+  "id": "/",
   "name": "StreamScout",
   "short_name": "StreamScout",
   "description": "Find where to watch any movie or web series, with real ratings and OTT alerts.",
-  "start_url": "/",
+  "lang": "en-IN",
+  "dir": "ltr",
+  "start_url": "/?source=app",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0a0a0c",
   "theme_color": "#0a0a0c",
+  "categories": ["entertainment", "lifestyle"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Browse", "short_name": "Browse", "url": "/browse?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Coming soon", "short_name": "Coming soon", "url": "/coming-soon?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "My library", "short_name": "Library", "url": "/library?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
