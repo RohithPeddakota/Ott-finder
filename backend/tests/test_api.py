@@ -54,6 +54,12 @@ def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(200, json={"results": [
                 {"id": 1, "name": "Sun TV Network", "logo_path": "/wrong.png"},
                 {"id": 2, "name": "Sun TV", "logo_path": "/sun.png"}]})
+        if path in ("/3/search/person", "/3/person/popular"):
+            return httpx.Response(200, json={"results": [
+                {"id": 5, "name": "Star One", "known_for_department": "Acting", "profile_path": "/s.jpg",
+                 "known_for": [{"title": "Film A"}, {"name": "Show B"}]},
+                {"id": 6, "name": "No Photo", "known_for_department": "Acting", "profile_path": None, "known_for": []},
+                {"id": 7, "name": "Director Person", "known_for_department": "Directing", "profile_path": "/d.jpg", "known_for": []}]})
         if "/search/" in path:
             return httpx.Response(200, json={"results": [MOVIE], "total_pages": 1, "total_results": 1})
         if "/discover/" in path or "/trending/" in path or "/top_rated" in path or "/upcoming" in path:
@@ -563,3 +569,12 @@ def test_in_theatres_detection():
     assert not in_theatres(raw([{"type": 3, "release_date": "2027-01-01T00:00:00.000Z"}], "2027-01-01"), "IN", today)
     # no cinema row for the region: falls back to the main release date
     assert in_theatres(raw([]), "IN", today)
+
+
+def test_people_search_and_popular(client):
+    hits = client.get("/api/people/search", params={"q": "star"}).json()
+    assert [h["id"] for h in hits] == [5, 7]  # people without a photo are left out
+    assert hits[0]["known_for"] == ["Film A", "Show B"] and hits[0]["profile"]
+    popular = client.get("/api/people/popular").json()
+    assert [h["id"] for h in popular] == [5]  # actors only
+    assert client.get("/api/people/search", params={"q": "s"}).status_code == 422

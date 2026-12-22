@@ -27,6 +27,7 @@ from .schemas import (
     Health,
     HomeResponse,
     PersonDetail,
+    PersonHit,
     Provider,
     Ratings,
     ScheduleResponse,
@@ -215,6 +216,14 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     ) -> dict[str, str | None]:
         wanted = list(dict.fromkeys(n.strip() for n in names.split(",") if 0 < len(n.strip()) <= 40))[:20]
         return await svc.titles.channel_logos(wanted)
+
+    @app.get("/api/people/search", response_model=list[PersonHit])
+    async def people_search(svc: Svc, q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[PersonHit]:
+        return await svc.catalog.search_people(q.strip())
+
+    @app.get("/api/people/popular", response_model=list[PersonHit])
+    async def people_popular(svc: Svc) -> list[PersonHit]:
+        return await svc.catalog.popular_people()
 
     @app.get("/api/people/{person_id}", response_model=PersonDetail)
     async def person_detail(svc: Svc, person_id: Annotated[int, Path(ge=1)]) -> PersonDetail:

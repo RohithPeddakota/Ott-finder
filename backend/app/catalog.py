@@ -16,6 +16,7 @@ from .schemas import (
     Country,
     Genre,
     HomeResponse,
+    PersonHit,
     Provider,
     ScheduleItem,
     ScheduleResponse,
@@ -332,6 +333,30 @@ class CatalogService:
             if len(out) == 8:
                 break
         return out
+
+    # ---------- people (for choosing favourite actors) ----------
+    @staticmethod
+    def _person_hit(r: dict[str, Any]) -> PersonHit | None:
+        if not r.get("id") or not r.get("name"):
+            return None
+        known = [k.get("title") or k.get("name") for k in (r.get("known_for") or [])]
+        return PersonHit(
+            id=r["id"],
+            name=r["name"],
+            department=r.get("known_for_department"),
+            profile=img(r.get("profile_path"), "w185"),
+            known_for=[k for k in known if k][:3],
+        )
+
+    async def search_people(self, q: str) -> list[PersonHit]:
+        data = await self.tmdb.get("/search/person", query=q, include_adult=False, page=1)
+        hits = (self._person_hit(r) for r in data.get("results", []))
+        return [h for h in hits if h and h.profile][:12]
+
+    async def popular_people(self) -> list[PersonHit]:
+        data = await self.tmdb.get("/person/popular", page=1)
+        hits = (self._person_hit(r) for r in data.get("results", []))
+        return [h for h in hits if h and h.profile and h.department == "Acting"][:18]
 
     # ---------- browse ----------
     async def browse(self, p: BrowseQuery) -> BrowseResponse:

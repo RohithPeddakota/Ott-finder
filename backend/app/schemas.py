@@ -77,6 +77,14 @@ class Person(BaseModel):
     profile: str | None = None
 
 
+class PersonHit(BaseModel):
+    id: int
+    name: str
+    department: str | None = None
+    profile: str | None = None
+    known_for: list[str] = []
+
+
 class Video(BaseModel):
     key: str
     name: str
