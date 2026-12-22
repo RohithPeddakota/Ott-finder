@@ -129,7 +129,7 @@ export default function Privacy() {
         <section>
           <h2>How long we keep it</h2>
           <p>
-            We keep your account information, lists, ratings and alert choices until you remove them or ask us to delete your account. Search words are kept without any link to you. You can remove saved titles and ratings from your Library whenever you like, and dismiss notifications from the bell.
+            We keep your account information, lists, ratings and alert choices until you remove them or delete your account. Search words are kept without any link to you. You can remove saved titles and ratings from your Library whenever you like, and dismiss notifications from the bell.
           </p>
         </section>
 
@@ -138,7 +138,7 @@ export default function Privacy() {
           <ul>
             <li>Use the site without signing in, and nothing is tied to you.</li>
             <li>Change or turn off alerts, trailers and animations in Profile, Settings.</li>
-            <li>Ask us what we hold about you, ask us to correct it, or ask us to delete your account and everything tied to it. Use the contact link below.</li>
+            <li>Ask us what we hold about you, ask us to correct it, or delete your account yourself in Profile, Account, Delete account. That removes your account and everything tied to it straight away.</li>
           </ul>
         </section>
 
@@ -157,7 +157,7 @@ export default function Privacy() {
         <section>
           <h2>Changes and contact</h2>
           <p>
-            If this policy changes, the date at the top changes too. To ask a question or request access to or deletion of your data, open an issue on our{' '}
+            If this policy changes, the date at the top changes too. To ask a question or request a copy of your data, open an issue on our{' '}
             <a href={REPO_ISSUES} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent hover:underline">
               GitHub page
             </a>

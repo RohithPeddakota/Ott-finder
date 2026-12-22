@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
 import { AlertPrefs } from '../components/AlertPrefs'
+import { DeleteAccount } from '../components/DeleteAccount'
 import { TrailerSettings } from '../components/TrailerSettings'
 import { MotionSwitch } from '../components/MotionToggle'
 import { VOICE_LANGS, useVoiceLang } from '../hooks/useVoiceSearch'
@@ -213,6 +214,7 @@ return (
 <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Member since</dt><dd className="mt-0.5 font-medium">{joined ?? 'Unknown'}</dd></div>
 </dl>
 </section>
+<DeleteAccount />
 </div>
 )}
 {tab === 'settings' && (
