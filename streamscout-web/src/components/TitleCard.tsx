@@ -22,48 +22,34 @@ const path = titlePath(item.media_type, item.id)
 const [popping, setPopping] = useState(false)
 const [ripple, setRipple] = useState<{ x: number; y: number; key: number } | null>(null)
 const timer = useRef<number | undefined>(undefined)
-// Press and hold (finger or mouse button) previews the poster and plays its trailer, with sound, while the press lasts.
-// Touch screens have no hover, so the hold also gives them the same grow effect a mouse hover has.
+// Trailer preview, with sound: a mouse hovering a poster for a moment starts it, and on touch screens a press and hold does.
+// Touch has no hover, so the hold also gives it the same grow effect a mouse hover has.
 const qc = useQueryClient()
 const [peek, setPeek] = useState(false)
 const [clip, setClip] = useState<{ key: string; embed: string } | null>(null)
 type Rect = { left: number; top: number; width: number; height: number }
-// The wide player grows out of the poster's own rectangle and shrinks back into it on release.
+// The wide player grows out of the poster's own rectangle and shrinks back into it when the preview ends.
 const [panel, setPanel] = useState<{ from: Rect; to: Rect; open: boolean } | null>(null)
 const boxRef = useRef<HTMLDivElement>(null)
 const panelTimer = useRef<number | undefined>(undefined)
 const holdTimer = useRef<number | undefined>(undefined)
+const hoverTimer = useRef<number | undefined>(undefined)
+const leaveTimer = useRef<number | undefined>(undefined)
 const releaseTimer = useRef<number | undefined>(undefined)
 const held = useRef(false)
-const pressing = useRef(false)
+const wanted = useRef(false) // the finger is still down, or the mouse is still over the poster or its player
 const startPos = useRef({ x: 0, y: 0 })
 useEffect(() => {
 return () => {
-window.clearTimeout(timer.current)
-window.clearTimeout(holdTimer.current)
-window.clearTimeout(releaseTimer.current)
-window.clearTimeout(panelTimer.current)
+for (const t of [timer, holdTimer, hoverTimer, leaveTimer, releaseTimer, panelTimer]) window.clearTimeout(t.current)
 }
 }, [])
-function holdStart(e: PointerEvent<HTMLAnchorElement>) {
-if (e.pointerType === 'mouse' && e.button !== 0) return
-const touch = e.pointerType !== 'mouse'
-window.clearTimeout(releaseTimer.current)
-window.clearTimeout(holdTimer.current)
-pressing.current = true
-startPos.current = { x: e.clientX, y: e.clientY }
-holdTimer.current = window.setTimeout(() => {
-const wantsClip = autoTrailerOn()
-// a mouse press only counts as a hold when it will play something; touch always gets the grow preview
-if (!wantsClip && !touch) return
-held.current = true
-setPeek(true)
-if (!wantsClip) return
+function playTrailer() {
 void qc
 .fetchQuery({ queryKey: ['title', item.media_type, item.id], queryFn: () => api.title(item.media_type, item.id), staleTime: 5 * 60_000 })
 .then((d) => {
 const v = d.trailer ?? d.videos[0]
-if (v && pressing.current && boxRef.current) {
+if (!v || !wanted.current || !boxRef.current) return
 const r = boxRef.current.getBoundingClientRect() // includes the hover grow, so the player starts exactly where the poster looks
 const vw = window.innerWidth
 const vh = window.innerHeight
@@ -80,37 +66,69 @@ setPanel({ from: { left: r.left, top: r.top, width: r.width, height: r.height },
 // two frames later the rectangle changes, so the browser animates the growth
 requestAnimationFrame(() => requestAnimationFrame(() => setPanel((p) => (p ? { ...p, open: true } : p))))
 setClip({ key: v.key, embed: v.embed_url })
-}
 })
 .catch(() => undefined)
-}, touch ? 350 : 450)
 }
-function holdMove(e: PointerEvent<HTMLAnchorElement>) {
-if (held.current || !holdTimer.current) return
-// the finger or mouse moved: this is a scroll or a drag, not a hold
-if (Math.hypot(e.clientX - startPos.current.x, e.clientY - startPos.current.y) > 10) {
+function stopTrailer() {
+wanted.current = false
 window.clearTimeout(holdTimer.current)
+window.clearTimeout(hoverTimer.current)
 holdTimer.current = undefined
-pressing.current = false
-}
-}
-function holdEnd(e: PointerEvent<HTMLAnchorElement>) {
-window.clearTimeout(holdTimer.current)
-holdTimer.current = undefined
-pressing.current = false
-setClip(null) // the trailer stops (and its sound with it) the moment the press ends
+setClip(null) // the trailer stops (and its sound with it) straight away
 setPanel((p) => (p ? { ...p, open: false } : p)) // the player shrinks back into the poster
 window.clearTimeout(panelTimer.current)
 panelTimer.current = window.setTimeout(() => setPanel(null), 750)
+}
+// Desktop: hover the poster for a moment.
+function hoverStart(e: PointerEvent<HTMLElement>) {
+if (e.pointerType !== 'mouse' || !autoTrailerOn()) return
+window.clearTimeout(leaveTimer.current)
+wanted.current = true
+if (clip || hoverTimer.current) return
+hoverTimer.current = window.setTimeout(() => {
+hoverTimer.current = undefined
+if (wanted.current) playTrailer()
+}, 900)
+}
+function hoverEnd(e: PointerEvent<HTMLElement>) {
+if (e.pointerType !== 'mouse') return
+window.clearTimeout(hoverTimer.current)
+hoverTimer.current = undefined
+// a short grace period lets the pointer travel from the poster onto the wider player without closing it
+window.clearTimeout(leaveTimer.current)
+leaveTimer.current = window.setTimeout(stopTrailer, 160)
+}
+// Touch: press and hold.
+function holdStart(e: PointerEvent<HTMLAnchorElement>) {
+if (e.pointerType === 'mouse') return
+window.clearTimeout(releaseTimer.current)
+window.clearTimeout(holdTimer.current)
+wanted.current = true
+startPos.current = { x: e.clientX, y: e.clientY }
+holdTimer.current = window.setTimeout(() => {
+held.current = true
+setPeek(true)
+if (autoTrailerOn()) playTrailer()
+}, 350)
+}
+function holdMove(e: PointerEvent<HTMLAnchorElement>) {
+if (e.pointerType === 'mouse' || held.current || !holdTimer.current) return
+// the finger moved: this is a scroll, not a hold
+if (Math.hypot(e.clientX - startPos.current.x, e.clientY - startPos.current.y) > 10) {
+window.clearTimeout(holdTimer.current)
+holdTimer.current = undefined
+wanted.current = false
+}
+}
+function holdEnd(e: PointerEvent<HTMLAnchorElement>) {
+if (e.pointerType === 'mouse') return
+stopTrailer()
 if (!held.current) return
-// keep the grown preview up a little after release; the click that follows is swallowed in onClick
-releaseTimer.current = window.setTimeout(
-() => {
+// keep the grown preview up a little after the finger lifts; the click that follows is swallowed in onClick
+releaseTimer.current = window.setTimeout(() => {
 held.current = false
 setPeek(false)
-},
-e.pointerType === 'mouse' ? 350 : 1400,
-)
+}, 1400)
 }
 // Pop the card out, then open the title. Modified clicks (new tab etc.) and reduced-motion users skip the animation.
 function onClick(e: MouseEvent<HTMLAnchorElement>) {
@@ -128,7 +146,7 @@ timer.current = window.setTimeout(() => navigate(path), 230)
 }
 return (
 <div className={cn('group relative animate-card-in [@media(hover:hover)]:hover:z-20', className ?? 'w-full')} style={{ animationDelay: `${Math.min(delay, 10) * 90}ms` }}>
-<Link to={path} onClick={onClick} onPointerDown={holdStart} onPointerMove={holdMove} onPointerUp={holdEnd} onPointerCancel={holdEnd} onPointerLeave={(e) => { if (e.pointerType === 'mouse' && pressing.current) holdEnd(e) }} onContextMenu={(e) => { if (held.current || holdTimer.current) e.preventDefault() }} className="block select-none rounded-2xl [-webkit-touch-callout:none]" aria-label={`${item.title}${item.year ? ` (${item.year})` : ''}`}>
+<Link to={path} onClick={onClick} onPointerDown={holdStart} onPointerMove={holdMove} onPointerUp={holdEnd} onPointerCancel={holdEnd} onPointerEnter={hoverStart} onPointerLeave={hoverEnd} onContextMenu={(e) => { if (held.current || holdTimer.current) e.preventDefault() }} className="block select-none rounded-2xl [-webkit-touch-callout:none]" aria-label={`${item.title}${item.year ? ` (${item.year})` : ''}`}>
 <div
 ref={boxRef}
 style={panel ? { transitionDelay: '0ms' } : undefined}
@@ -185,8 +203,11 @@ peek && 'translate-y-0 opacity-100',
 {panel &&
 createPortal(
 <div
-className="pointer-events-none fixed z-[95] overflow-hidden rounded-2xl border border-white/20 bg-black shadow-[0_30px_80px_-10px_rgb(0_0_0/.9)] transition-[left,top,width,height] duration-[700ms] ease-[cubic-bezier(.2,.8,.2,1)]"
+className={cn("fixed z-[95] overflow-hidden rounded-2xl border border-white/20 bg-black shadow-[0_30px_80px_-10px_rgb(0_0_0/.9)] transition-[left,top,width,height] duration-[700ms] ease-[cubic-bezier(.2,.8,.2,1)]", panel.open ? 'cursor-pointer' : 'pointer-events-none')}
 style={panel.open ? panel.to : panel.from}
+onPointerEnter={hoverStart}
+onPointerLeave={hoverEnd}
+onClick={() => navigate(path)}
 aria-hidden
 >
 {item.poster && (
