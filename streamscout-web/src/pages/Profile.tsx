@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Achievements } from '../components/Achievements'
 import { AlertPrefs } from '../components/AlertPrefs'
-import { AutoTrailerSwitch } from '../components/AutoTrailerSwitch'
+import { TrailerSettings } from '../components/TrailerSettings'
 import { MotionSwitch } from '../components/MotionToggle'
 import { VOICE_LANGS, useVoiceLang } from '../hooks/useVoiceSearch'
 import { ProfileCover } from '../components/ProfileCover'
@@ -238,11 +238,7 @@ return (
 <p className="mt-1 text-sm text-muted">Turn off the opening animation, the moving poster wall and other motion. Saved on this device.</p>
 <MotionSwitch className="mt-3 rounded-2xl border border-line bg-surface2/60 px-4 py-2.5" />
 </section>
-<section className="card-surface p-5" aria-labelledby="trailer-h">
-<h2 id="trailer-h" className="text-lg font-bold">Trailers</h2>
-<p className="mt-1 text-sm text-muted">On a computer, hover a poster for a moment to play its trailer, with sound. On a phone, press and hold it. Opening a title doesn't start a trailer. Saved on this device.</p>
-<AutoTrailerSwitch className="mt-3 rounded-2xl border border-line bg-surface2/60 px-4 py-2.5" />
-</section>
+<TrailerSettings />
 <VoiceSettings />
 </>
 )}

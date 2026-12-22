@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
-import { autoTrailerOn } from '../lib/autoTrailer'
+import { useToast } from '../context/ToastContext'
+import { QUALITY_FRAME, autoTrailerOn, trailerBlockedBy, trailerQuality } from '../lib/autoTrailer'
 import type { CardLike } from '../lib/types'
 import { cn, titlePath } from '../lib/utils'
 import { Poster } from './Poster'
@@ -25,6 +26,7 @@ const timer = useRef<number | undefined>(undefined)
 // Trailer preview, with sound: a mouse hovering a poster for a moment starts it, and on touch screens a press and hold does.
 // Touch has no hover, so the hold also gives it the same grow effect a mouse hover has.
 const qc = useQueryClient()
+const { toast } = useToast()
 const [peek, setPeek] = useState(false)
 const [clip, setClip] = useState<{ key: string; embed: string } | null>(null)
 type Rect = { left: number; top: number; width: number; height: number }
@@ -81,7 +83,7 @@ panelTimer.current = window.setTimeout(() => setPanel(null), 750)
 }
 // Desktop: hover the poster for a moment.
 function hoverStart(e: PointerEvent<HTMLElement>) {
-if (e.pointerType !== 'mouse' || !autoTrailerOn()) return
+if (e.pointerType !== 'mouse' || !autoTrailerOn() || trailerBlockedBy()) return
 window.clearTimeout(leaveTimer.current)
 wanted.current = true
 if (clip || hoverTimer.current) return
@@ -108,7 +110,19 @@ startPos.current = { x: e.clientX, y: e.clientY }
 holdTimer.current = window.setTimeout(() => {
 held.current = true
 setPeek(true)
-if (autoTrailerOn()) playTrailer()
+if (!autoTrailerOn()) return
+if (trailerBlockedBy()) {
+// Wi-Fi only is chosen and this is mobile data: say why nothing plays, once per visit
+try {
+if (sessionStorage.getItem('ss:trailer-net-hint')) return
+sessionStorage.setItem('ss:trailer-net-hint', '1')
+} catch {
+// no session storage: the hint may repeat
+}
+toast('Trailers play on Wi-Fi only. Change this in Profile, Settings.')
+return
+}
+playTrailer()
 }, 350)
 }
 function holdMove(e: PointerEvent<HTMLAnchorElement>) {
@@ -217,17 +231,7 @@ alt=""
 className={cn('absolute inset-0 h-full w-full object-cover transition-opacity duration-500', panel.open && clip ? 'opacity-0 delay-500' : 'opacity-100')}
 />
 )}
-{clip && panel.open && (
-<iframe
-key={clip.key}
-src={`${clip.embed}?autoplay=1&controls=0&playsinline=1&rel=0&modestbranding=1&disablekb=1&loop=1&playlist=${clip.key}`}
-title={`${item.title} trailer`}
-allow="autoplay; encrypted-media"
-referrerPolicy="strict-origin-when-cross-origin"
-tabIndex={-1}
-className="absolute inset-0 h-full w-full animate-[fadein_.6s_.35s_backwards]"
-/>
-)}
+{clip && panel.open && <TrailerFrame key={clip.key} embed={clip.embed} id={clip.key} title={`${item.title} trailer`} fromW={panel.from.width} toW={panel.to.width} />}
 <p
 className={cn(
 'absolute inset-x-0 bottom-0 line-clamp-1 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2 pt-8 text-sm font-semibold text-white transition-opacity duration-500',
@@ -269,5 +273,26 @@ return (
 <CardSkeleton key={i} />
 ))}
 </div>
+)
+}
+
+/** The trailer is drawn at the chosen quality's size, then scaled to fit the player, because YouTube picks the video quality from the player size. */
+function TrailerFrame({ embed, id, title, fromW, toW }: { embed: string; id: string; title: string; fromW: number; toW: number }) {
+const f = QUALITY_FRAME[trailerQuality()]
+const [w, setW] = useState(fromW)
+useEffect(() => {
+const raf = requestAnimationFrame(() => requestAnimationFrame(() => setW(toW)))
+return () => cancelAnimationFrame(raf)
+}, [toW])
+return (
+<iframe
+src={`${embed}?autoplay=1&controls=0&playsinline=1&rel=0&modestbranding=1&disablekb=1&loop=1&playlist=${id}`}
+title={title}
+allow="autoplay; encrypted-media"
+referrerPolicy="strict-origin-when-cross-origin"
+tabIndex={-1}
+style={{ width: f.w, height: f.h, transform: `scale(${w / f.w})`, transformOrigin: 'top left' }}
+className="absolute left-0 top-0 max-w-none animate-[fadein_.6s_.35s_backwards] transition-transform duration-[700ms] ease-[cubic-bezier(.2,.8,.2,1)]"
+/>
 )
 }
