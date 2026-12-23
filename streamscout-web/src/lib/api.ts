@@ -8,6 +8,24 @@ Provider, Ratings, Suggestion, TitleCardData, TitleDetail,
 } from './types'
 import { API_BASE } from '../config'
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? API_BASE
+interface YtSong {
+video_id: string
+title: string
+channel: string
+thumbnail: string | null
+embed_url: string
+}
+const fromSong = (s: YtSong): MusicItem => ({
+kind: 'video',
+id: s.video_id,
+name: s.title,
+artists: s.channel,
+image: s.thumbnail,
+year: null,
+url: `https://www.youtube.com/watch?v=${s.video_id}`,
+embed_url: `${s.embed_url}?autoplay=1&rel=0&playsinline=1`,
+})
+
 export class ApiError extends Error {
 constructor(
 message: string,
@@ -86,6 +104,9 @@ sort: f.sort,
 page: f.page,
 region,
 }),
+songSearch: async (q: string): Promise<MusicItem[]> => (await request<YtSong[]>(`/music/songs?q=${encodeURIComponent(q)}`)).map(fromSong),
+movieSongs: async (title: string, year: number | null): Promise<MusicItem[]> =>
+(await request<YtSong[]>(`/music/movie-songs?title=${encodeURIComponent(title)}${year ? `&year=${year}` : ''}`)).map(fromSong),
 musicSearch: (q: string) => request<MusicItem[]>(`/music/search?q=${encodeURIComponent(q)}`),
 musicNew: () => request<MusicItem[]>('/music/new'),
 musicMovie: (title: string, year: number | null) => request<MusicItem[]>(`/music/movie?title=${encodeURIComponent(title)}${year ? `&year=${year}` : ''}`),

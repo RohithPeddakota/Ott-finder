@@ -85,6 +85,14 @@ class PersonHit(BaseModel):
     known_for: list[str] = []
 
 
+class Song(BaseModel):
+    video_id: str
+    title: str
+    channel: str
+    thumbnail: str | None = None
+    embed_url: str
+
+
 class Video(BaseModel):
     key: str
     name: str

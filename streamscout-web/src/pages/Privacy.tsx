@@ -78,7 +78,7 @@ export default function Privacy() {
             . In Profile, Settings you can turn trailers off, limit them to Wi-Fi, and choose a lower video quality to use less mobile data.
           </p>
           <p>
-            Music is played by Spotify&apos;s embedded player. A player loads only after you press play on a song or album, and then Spotify can see your IP address and may set its own cookies, under Spotify&apos;s privacy policy. We do not send Spotify anything about your account.
+            Songs are played by YouTube&apos;s embedded player. A song loads only after you press play, and then YouTube can see your IP address and may set its own cookies, under Google&apos;s privacy policy. When you search for music, your search words are sent to YouTube through our server, which does not tell YouTube who you are. We do not host any audio.
           </p>
         </section>
 

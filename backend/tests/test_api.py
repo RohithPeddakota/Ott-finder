@@ -34,6 +34,12 @@ OMDB = {"Response": "True", "imdbRating": "8.8", "imdbVotes": "2,300,000", "Meta
 def handler(request: httpx.Request) -> httpx.Response:
     url = request.url
     path = url.path
+    if request.url.host == "www.googleapis.com":
+        assert "key=yt-key" in str(request.url)
+        return httpx.Response(200, json={"items": [
+            {"id": {"videoId": "vid1"}, "snippet": {"title": "Salaar - Sooreede &amp; Song | Official", "channelTitle": "Hombale Films", "thumbnails": {"medium": {"url": "t1"}}}},
+            {"id": {"videoId": "vid2"}, "snippet": {"title": "Totally Different Movie Jukebox", "channelTitle": "Other", "thumbnails": {}}},
+            {"id": {}, "snippet": {"title": "No id"}}]})
     if request.url.host == "accounts.spotify.com":
         assert request.headers["authorization"].startswith("Basic ")
         return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
@@ -611,4 +617,20 @@ def test_music_needs_keys_and_never_leaks_them(client, monkeypatch):
         assert [m["name"] for m in movie] == ["Salaar (Original Motion Picture Soundtrack)"]  # unrelated and malformed albums dropped
         assert c.get("/api/music/movie", params={"title": "Unrelated Film"}).json() == []
         assert c.get("/api/music/new").json()[0]["name"] == "New One"
+    config.get_settings.cache_clear()
+
+
+def test_youtube_music_search_and_movie_filter(client, monkeypatch):
+    assert client.get("/api/music/songs", params={"q": "salaar"}).status_code == 503  # key not set yet
+    monkeypatch.setenv("YOUTUBE_API_KEY", "yt-key")
+    config.get_settings.cache_clear()
+    with TestClient(create_app(httpx.MockTransport(handler))) as c:
+        songs = c.get("/api/music/songs", params={"q": "salaar"})
+        assert songs.status_code == 200 and "yt-key" not in songs.text
+        body = songs.json()
+        assert [x["video_id"] for x in body] == ["vid1", "vid2"]  # entries without an id are dropped
+        assert body[0]["title"] == "Salaar - Sooreede & Song | Official"
+        assert body[0]["embed_url"] == "https://www.youtube-nocookie.com/embed/vid1"
+        movie = c.get("/api/music/movie-songs", params={"title": "Salaar", "year": 2023}).json()
+        assert [x["video_id"] for x in movie] == ["vid1"]  # unrelated video filtered out
     config.get_settings.cache_clear()

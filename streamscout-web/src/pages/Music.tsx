@@ -5,7 +5,7 @@ import { MusicCard } from '../components/MusicCard'
 import { api } from '../lib/api'
 
 const MOODS = [
-  ['Telugu', 'telugu film songs'],
+  ['Telugu', 'telugu movie'],
   ['Hindi', 'bollywood film songs'],
   ['Tamil', 'tamil film songs'],
   ['Malayalam', 'malayalam film songs'],
@@ -21,30 +21,38 @@ export default function MusicPage() {
   useEffect(() => {
     document.title = 'Free music and movie songs | StreamScout'
   }, [])
-  useEffect(() => {
-    const t = setTimeout(() => setTerm(text.trim()), 350)
-    return () => clearTimeout(t)
-  }, [text])
   const query = term.length >= 2 ? term : chip
-  const results = useQuery({ queryKey: ['music', query ?? 'new'], queryFn: () => (query ? api.musicSearch(query) : api.musicNew()), staleTime: 3600_000, retry: false })
-  const notReady = results.isError && (results.error as { code?: string } | null)?.code === 'spotify_not_configured'
+  const results = useQuery({ queryKey: ['songs', query], queryFn: () => api.songSearch(query as string), enabled: !!query, staleTime: 12 * 3600_000, retry: false })
+  const err = results.error as { code?: string } | null
+  const notReady = results.isError && !!err?.code?.endsWith('_not_configured')
+  const busy = results.isError && err?.code === 'music_busy'
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-bold sm:text-3xl">Music</h1>
-      <p className="mt-1 max-w-xl text-sm text-muted">Search movie songs and soundtracks, then press play. Songs play in Spotify&apos;s own player and keep playing while you browse StreamScout.</p>
+      <p className="mt-1 max-w-xl text-sm text-muted">Search movie songs and soundtracks, then press play. Songs play in YouTube&apos;s own player, from the labels&apos; official videos, and keep playing while you browse StreamScout.</p>
 
-      <label className="mt-5 flex max-w-xl items-center gap-2 rounded-xl border border-line bg-surface2/60 px-3 py-2.5 focus-within:border-accent">
-        <Search className="h-4 w-4 text-muted" aria-hidden />
-        <input value={text} onChange={(e) => { setText(e.target.value); setChip(null) }} placeholder="Search a song, movie or artist" aria-label="Search music" className="w-full bg-transparent text-sm outline-none" />
-      </label>
+      <form
+        className="mt-5 flex max-w-xl gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setTerm(text.trim())
+          setChip(null)
+        }}
+      >
+        <label className="flex flex-1 items-center gap-2 rounded-xl border border-line bg-surface2/60 px-3 py-2.5 focus-within:border-accent">
+          <Search className="h-4 w-4 text-muted" aria-hidden />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search a song, movie or artist" aria-label="Search music" className="w-full bg-transparent text-sm outline-none" />
+        </label>
+        <button type="submit" disabled={text.trim().length < 2} className="rounded-xl bg-accent px-4 text-sm font-bold text-white disabled:opacity-50">Search</button>
+      </form>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Browse by language">
         {MOODS.map(([label, q]) => (
           <button
             key={label}
             type="button"
             aria-pressed={chip === q}
-            onClick={() => { setChip(chip === q ? null : q); setText('') }}
+            onClick={() => { setChip(chip === q ? null : q); setText(''); setTerm('') }}
             className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition ${chip === q ? 'border-accent bg-accent/15 text-accent' : 'border-line bg-surface2/60 text-muted hover:text-fg'}`}
           >
             {label}
@@ -52,9 +60,13 @@ export default function MusicPage() {
         ))}
       </div>
 
-      <h2 className="mb-3 mt-8 text-lg font-bold">{query ? (term.length >= 2 ? `Results for “${term}”` : MOODS.find(([, q]) => q === chip)?.[0] + ' songs') : 'New releases'}</h2>
-      {notReady ? (
+      {query && <h2 className="mb-3 mt-8 text-lg font-bold">{term.length >= 2 ? `Results for “${term}”` : `${MOODS.find(([, q]) => q === chip)?.[0]} songs`}</h2>}
+      {!query ? (
+        <p className="mt-8 text-sm text-muted">Pick a language above, or search for a song or movie.</p>
+      ) : notReady ? (
         <p className="text-sm text-muted">Music isn&apos;t switched on yet. Check back soon.</p>
+      ) : busy ? (
+        <p className="text-sm text-muted">Music search has reached its limit for today. Try again tomorrow.</p>
       ) : results.isError ? (
         <p role="alert" className="text-sm text-red-400">Couldn&apos;t load music. Check your connection and try again.</p>
       ) : results.isPending ? (
@@ -70,7 +82,7 @@ export default function MusicPage() {
           ))}
         </ul>
       )}
-      <p className="mt-8 text-xs text-muted">Music and artwork from Spotify. Lyrics aren&apos;t shown here; open a song in Spotify to see them where available.</p>
+      <p className="mt-8 text-xs text-muted">Videos and artwork from YouTube. We don&apos;t host any audio. Lyrics aren&apos;t shown here; many labels add them in the video or its description.</p>
     </div>
   )
 }

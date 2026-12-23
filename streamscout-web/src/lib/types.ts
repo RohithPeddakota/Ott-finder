@@ -214,7 +214,7 @@ known_for: string[]
 }
 
 export interface MusicItem {
-kind: 'album' | 'track'
+kind: 'album' | 'track' | 'video'
 id: string
 name: string
 artists: string

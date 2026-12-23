@@ -5,7 +5,9 @@ never include them in error messages.
 """
 
 import asyncio
+import html
 import logging
+import time
 from typing import Any
 from urllib.parse import quote
 
@@ -219,3 +221,81 @@ class MotnClient:
             return options if isinstance(options, list) else []
 
         return await self._cache.get_or_set(("show", media_type, tmdb_id, country.lower()), load)
+
+
+class YouTubeClient:
+    """Searches embeddable music videos (official songs, jukeboxes) through the YouTube Data API.
+
+    We only ever store links and ids, never audio. Playback happens in YouTube's own embedded player.
+    A search costs 100 of the 10,000 daily quota units, so results are cached and each server instance
+    stops asking YouTube after DAILY_CAP uncached searches in one UTC day.
+    """
+
+    BASE = "https://www.googleapis.com/youtube/v3/search"
+    DAILY_CAP = 90
+
+    def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
+        self._key = settings.youtube_api_key
+        self._http = http
+        self._cache = AsyncTTL(maxsize=512, ttl=12 * 3600)
+        self._day = ""
+        self._used = 0
+
+    @property
+    def configured(self) -> bool:
+        return bool(self._key)
+
+    async def songs(self, query: str, limit: int = 12) -> list[dict[str, Any]]:
+        if not self.configured:
+            raise NotConfigured("YouTube", "Music search is not set up on the server yet.")
+        return await self._cache.get_or_set((query.lower(), limit), lambda: self._fetch(query, limit))
+
+    def _spend(self) -> None:
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        if today != self._day:
+            self._day, self._used = today, 0
+        if self._used >= self.DAILY_CAP:
+            raise ApiError("music_busy", "Music search has reached its daily limit. Try again tomorrow.", 503, "YouTube")
+        self._used += 1
+
+    async def _fetch(self, query: str, limit: int) -> list[dict[str, Any]]:
+        self._spend()
+        params = {
+            "part": "snippet", "type": "video", "videoCategoryId": "10", "videoEmbeddable": "true",
+            "videoSyndicated": "true", "safeSearch": "moderate", "regionCode": "IN",
+            "maxResults": limit, "q": query, "key": self._key,
+        }
+        try:
+            response = await self._http.get(self.BASE, params=params)
+        except httpx.TimeoutException as exc:
+            raise ApiError("youtube_timeout", "YouTube took too long to respond.", 504, "YouTube") from exc
+        except httpx.HTTPError as exc:
+            raise ApiError("youtube_unreachable", "Could not reach YouTube.", 502, "YouTube") from exc
+        if response.status_code == 403:
+            reason = ""
+            try:
+                reason = response.json()["error"]["errors"][0]["reason"]
+            except Exception:  # noqa: BLE001 - body shape is not guaranteed
+                pass
+            if reason in ("quotaExceeded", "rateLimitExceeded", "dailyLimitExceeded"):
+                self._used = self.DAILY_CAP
+                raise ApiError("music_busy", "Music search has reached its daily limit. Try again tomorrow.", 503, "YouTube")
+            raise ApiError("youtube_auth", "YouTube rejected the configured API key.", 502, "YouTube")
+        if response.status_code >= 400:
+            raise ApiError("youtube_error", f"YouTube returned an error ({response.status_code}).", 502, "YouTube")
+        out: list[dict[str, Any]] = []
+        for item in response.json().get("items", []):
+            vid = (item.get("id") or {}).get("videoId")
+            sn = item.get("snippet") or {}
+            if not vid or not sn.get("title"):
+                continue
+            thumbs = sn.get("thumbnails") or {}
+            thumb = (thumbs.get("medium") or thumbs.get("high") or thumbs.get("default") or {}).get("url")
+            out.append({
+                "video_id": vid,
+                "title": html.unescape(sn["title"]),
+                "channel": html.unescape(sn.get("channelTitle") or ""),
+                "thumbnail": thumb,
+                "embed_url": f"https://www.youtube-nocookie.com/embed/{vid}",
+            })
+        return out
