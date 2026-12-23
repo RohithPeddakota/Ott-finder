@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { MusicCard } from '../components/MusicCard'
+import { OriginalSongs } from '../components/OriginalSongs'
 import { api } from '../lib/api'
+import { useIsAdmin } from '../lib/useIsAdmin'
 
 const MOODS = [
   ['Telugu', 'telugu movie'],
@@ -15,6 +18,7 @@ const MOODS = [
 ] as const
 
 export default function MusicPage() {
+  const { admin } = useIsAdmin()
   const [text, setText] = useState('')
   const [term, setTerm] = useState('')
   const [chip, setChip] = useState<string | null>(null)
@@ -32,8 +36,17 @@ export default function MusicPage() {
       <h1 className="text-2xl font-bold sm:text-3xl">Music</h1>
       <p className="mt-1 max-w-xl text-sm text-muted">Search movie songs and soundtracks, then press play. Songs play in YouTube&apos;s own player, from the labels&apos; official videos, and keep playing while you browse StreamScout.</p>
 
+      {admin && (
+        <p className="mt-6">
+          <Link to="/music/upload" className="inline-flex rounded-full border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent/10">Upload a song</Link>
+        </p>
+      )}
+      <OriginalSongs />
+
+      <h2 className="mb-1 mt-10 text-lg font-bold">Movie songs</h2>
+      <p className="text-sm text-muted">Official song videos from the film labels.</p>
       <form
-        className="mt-5 flex max-w-xl gap-2"
+        className="mt-3 flex max-w-xl gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           setTerm(text.trim())
@@ -82,7 +95,7 @@ export default function MusicPage() {
           ))}
         </ul>
       )}
-      <p className="mt-8 text-xs text-muted">Videos and artwork from YouTube. We don&apos;t host any audio. Lyrics aren&apos;t shown here; many labels add them in the video or its description.</p>
+      <p className="mt-8 text-xs text-muted">Movie songs are YouTube&apos;s official videos, and we don&apos;t host any film audio. StreamScout Originals are songs uploaded by the site owner.</p>
     </div>
   )
 }
