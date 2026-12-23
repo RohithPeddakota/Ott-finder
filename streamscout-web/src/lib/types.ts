@@ -212,3 +212,14 @@ department: string | null
 profile: string | null
 known_for: string[]
 }
+
+export interface MusicItem {
+kind: 'album' | 'track'
+id: string
+name: string
+artists: string
+image: string | null
+year: number | null
+url: string
+embed_url: string
+}

@@ -9,6 +9,8 @@ import Welcome from './pages/Welcome'
 import { SplashIntro } from './components/SplashIntro'
 import { CookieNotice } from './components/CookieNotice'
 import { Footer } from './components/Footer'
+import { MusicPlayerBar } from './components/MusicPlayerBar'
+import MusicPage from './pages/Music'
 import { Navbar } from './components/Navbar'
 import { useUpdateCheck } from './hooks/useUpdateCheck'
 import Browse from './pages/Browse'
@@ -75,6 +77,7 @@ return (
 <Route path="/library" element={<Library />} />
 {LIVE_TV_ENABLED && <Route path="/live" element={<LiveTV />} />}
 <Route path="/profile" element={<Profile />} />
+<Route path="/music" element={<MusicPage />} />
 <Route path="/coming-soon" element={<ComingSoon />} />
 <Route path="/privacy" element={<Privacy />} />
 <Route path="/terms" element={<Terms />} />
@@ -85,6 +88,7 @@ return (
 </div>
 </main>
 <Footer />
+<MusicPlayerBar />
 <CookieNotice />
 <AuthModal />
 <TasteOnboarding />

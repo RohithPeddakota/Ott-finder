@@ -34,6 +34,20 @@ OMDB = {"Response": "True", "imdbRating": "8.8", "imdbVotes": "2,300,000", "Meta
 def handler(request: httpx.Request) -> httpx.Response:
     url = request.url
     path = url.path
+    if request.url.host == "accounts.spotify.com":
+        assert request.headers["authorization"].startswith("Basic ")
+        return httpx.Response(200, json={"access_token": "tok", "expires_in": 3600})
+    if request.url.host == "api.spotify.com":
+        assert request.headers["authorization"] == "Bearer tok"
+        album = lambda i, n, d: {"id": i, "name": n, "release_date": d, "artists": [{"name": "Composer"}], "images": [{"url": "big"}, {"url": "mid"}]}
+        if path == "/v1/browse/new-releases":
+            return httpx.Response(200, json={"albums": {"items": [album("A" * 22, "New One", "2026-12-01")]}})
+        if request.url.params["type"] == "album":
+            return httpx.Response(200, json={"albums": {"items": [
+                album("B" * 22, "Salaar (Original Motion Picture Soundtrack)", "2023-12-01"),
+                album("C" * 22, "Some Other Album", "2020-01-01"), album("bad", "Broken id", "2020")]}})
+        return httpx.Response(200, json={"albums": {"items": [album("B" * 22, "Salaar OST", "2023")]},
+            "tracks": {"items": [{"id": "D" * 22, "name": "Song", "artists": [{"name": "Singer"}], "album": {"images": [{"url": "i"}], "release_date": "2023"}}]}})
     if url.host == "api.themoviedb.org":
         if path.endswith("/genre/movie/list") or path.endswith("/genre/tv/list"):
             return httpx.Response(200, json={"genres": [{"id": 18, "name": "Drama"}]})
@@ -578,3 +592,23 @@ def test_people_search_and_popular(client):
     popular = client.get("/api/people/popular").json()
     assert [h["id"] for h in popular] == [5]  # actors only
     assert client.get("/api/people/search", params={"q": "s"}).status_code == 422
+
+
+def test_music_needs_keys_and_never_leaks_them(client, monkeypatch):
+    assert client.get("/api/music/search", params={"q": "salaar"}).status_code == 503  # keys not set
+    assert client.get("/api/music/movie", params={"title": "Salaar"}).json() == []  # movie page just hides the section
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "id-123")
+    monkeypatch.setenv("SPOTIFY_CLIENT_SECRET", "secret-456")
+    config.get_settings.cache_clear()
+    with TestClient(create_app(httpx.MockTransport(handler))) as c:
+        found = c.get("/api/music/search", params={"q": "salaar"})
+        assert found.status_code == 200
+        kinds = [x["kind"] for x in found.json()]
+        assert kinds == ["album", "track"]
+        assert found.json()[1]["embed_url"] == "https://open.spotify.com/embed/track/" + "D" * 22
+        assert "secret-456" not in found.text and "id-123" not in found.text
+        movie = c.get("/api/music/movie", params={"title": "Salaar", "year": 2023}).json()
+        assert [m["name"] for m in movie] == ["Salaar (Original Motion Picture Soundtrack)"]  # unrelated and malformed albums dropped
+        assert c.get("/api/music/movie", params={"title": "Unrelated Film"}).json() == []
+        assert c.get("/api/music/new").json()[0]["name"] == "New One"
+    config.get_settings.cache_clear()

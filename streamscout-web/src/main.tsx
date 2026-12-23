@@ -6,6 +6,7 @@ import App from './App'
 import { AlertsProvider } from './context/AlertsContext'
 import { AuthProvider } from './context/AuthContext'
 import { LibraryProvider } from './context/LibraryContext'
+import { MusicPlayerProvider } from './context/MusicPlayerContext'
 import { TasteProvider } from './context/TasteContext'
 import { RegionProvider } from './context/RegionContext'
 import { ThemeProvider } from './context/ThemeContext'
@@ -30,11 +31,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 <AuthProvider>
 <LibraryProvider>
 <TasteProvider>
+<MusicPlayerProvider>
 <AlertsProvider>
 <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
 <App />
 </BrowserRouter>
 </AlertsProvider>
+</MusicPlayerProvider>
 </TasteProvider>
 </LibraryProvider>
 </AuthProvider>

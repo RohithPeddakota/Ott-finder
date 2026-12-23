@@ -1,4 +1,4 @@
-import { Bookmark, Clapperboard, Compass, CalendarClock, Home, LogOut, Moon, Radio, Search, Sun, Tv, User } from 'lucide-react'
+import { Bookmark, Clapperboard, Compass, CalendarClock, Home, LogOut, Moon, Music2, Radio, Search, Sun, Tv, User } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
 import { LIVE_TV_ENABLED } from '../config'
@@ -18,6 +18,7 @@ const allLinks = [
 { to: '/browse?type=tv', label: 'Series', icon: Tv, end: false },
 { to: '/browse', label: 'Browse', icon: Compass, end: true },
 { to: '/coming-soon', label: 'Coming soon', icon: CalendarClock, end: true },
+{ to: '/music', label: 'Music', icon: Music2, end: true },
 { to: '/live', label: 'Live TV', icon: Radio, end: true },
 ]
 const links = allLinks.filter((l) => LIVE_TV_ENABLED || l.to !== '/live')

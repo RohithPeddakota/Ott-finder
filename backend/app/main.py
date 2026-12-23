@@ -19,6 +19,7 @@ from .config import Settings, get_settings
 from .constants import HOME_LANGUAGES, LANGUAGES
 from .errors import ApiError
 from .push import send_push
+from .spotify import MusicItem, SpotifyClient
 from .schemas import (
     Availability,
     BrowseResponse,
@@ -68,6 +69,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             headers={"User-Agent": "OTT-Finder/1.0"},
         )
         app.state.http = http
+        app.state.spotify = SpotifyClient(settings, http)
         tmdb, omdb, wm = TMDBClient(settings, http), OMDbClient(settings, http), WatchmodeClient(settings, http)
         catalog = CatalogService(tmdb, omdb, settings.default_region)
         app.state.services = Services(settings, tmdb, omdb, wm, catalog, TitleService(tmdb, omdb, wm, catalog, MotnClient(settings, http)))
@@ -216,6 +218,22 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     ) -> dict[str, str | None]:
         wanted = list(dict.fromkeys(n.strip() for n in names.split(",") if 0 < len(n.strip()) <= 40))[:20]
         return await svc.titles.channel_logos(wanted)
+
+    @app.get("/api/music/search", response_model=list[MusicItem])
+    async def music_search(request: Request, q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[MusicItem]:
+        return await request.app.state.spotify.search(q.strip())
+
+    @app.get("/api/music/new", response_model=list[MusicItem])
+    async def music_new(request: Request) -> list[MusicItem]:
+        return await request.app.state.spotify.new_releases()
+
+    @app.get("/api/music/movie", response_model=list[MusicItem])
+    async def music_movie(
+        request: Request, title: Annotated[str, Query(min_length=1, max_length=150)], year: Annotated[int | None, Query(ge=1900, le=2100)] = None
+    ) -> list[MusicItem]:
+        # A movie page asks for its soundtrack; if Spotify is not set up yet the page just hides the section.
+        sp = request.app.state.spotify
+        return await sp.for_movie(title.strip(), year) if sp.configured else []
 
     @app.get("/api/people/search", response_model=list[PersonHit])
     async def people_search(svc: Svc, q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[PersonHit]:

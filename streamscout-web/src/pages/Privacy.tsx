@@ -77,6 +77,9 @@ export default function Privacy() {
             </a>
             . In Profile, Settings you can turn trailers off, limit them to Wi-Fi, and choose a lower video quality to use less mobile data.
           </p>
+          <p>
+            Music is played by Spotify&apos;s embedded player. A player loads only after you press play on a song or album, and then Spotify can see your IP address and may set its own cookies, under Spotify&apos;s privacy policy. We do not send Spotify anything about your account.
+          </p>
         </section>
 
         <section>

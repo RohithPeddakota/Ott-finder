@@ -6,6 +6,7 @@ import { AvailabilityPanel } from '../components/AvailabilityPanel'
 import { ErrorState } from '../components/ErrorState'
 import { AlertButton } from '../components/AlertButton'
 import { ListButtons } from '../components/ListButtons'
+import { MovieSongs } from '../components/MovieSongs'
 import { PeopleRow } from '../components/PeopleRow'
 import { Poster } from '../components/Poster'
 import { RatingsPanel } from '../components/RatingsPanel'
@@ -140,6 +141,7 @@ Trailer on YouTube <ExternalLink className="h-3.5 w-3.5" aria-hidden />
 <PeopleRow people={d.crew} />
 </section>
 )}
+{d.media_type === 'movie' && <MovieSongs title={d.title} year={d.year} />}
 {d.similar.length > 0 && <Row title={`Similar ${d.media_type === 'tv' ? 'series' : 'movies'}`} items={d.similar} />}
 {d.recommendations.length > 0 && <Row title="You might also like" items={d.recommendations} />}
 </div>

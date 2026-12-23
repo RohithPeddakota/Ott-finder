@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     omdb_api_key: str = ""
     watchmode_api_key: str = ""
     motn_api_key: str = ""
+    youtube_api_key: str = ""  # YouTube Data API v3, used only for the Music page search (Lambda environment only)
+    spotify_client_id: str = ""  # Spotify Web API app (Lambda environment only)
+    spotify_client_secret: str = ""  # Lambda environment only; never commit or paste in chat
     supabase_url: str = ""  # public project URL, used by the daily alert check
     supabase_key: str = ""  # public publishable key; the job is authorised by job_token instead
     job_token: str = ""  # shared secret for the alert-check database functions (Lambda environment only)
