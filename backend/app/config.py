@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     job_token: str = ""  # shared secret for the alert-check database functions (Lambda environment only)
     vapid_private_key: str = ""  # web push signing key (Lambda environment only); the public half is in the website code
     vapid_subject: str = "https://www.streamscout.dpdns.org"
+    cognito_region: str = "ap-south-1"  # sign-in (AWS Cognito); ids are public, only the Lambda needs them
+    cognito_pool_id: str = ""
+    cognito_client_id: str = ""
     default_region: str = "IN"
     cors_origins: str = "http://localhost:5173,https://ott-finder.embarko.app"
     cors_origin_regex: str | None = None  # e.g. Amplify preview hosts, whose address changes on every build

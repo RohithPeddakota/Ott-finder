@@ -226,6 +226,17 @@ def test_schedule_uses_tmdb_digital_dates_only(client):
     assert body["recent"] == []  # the mocked digital date is in the future, so it is not "recent"
 
 
+
+class _Jobs:
+    """Stands in for the DynamoDB job steps: each step is answered by a plain function, so the alert logic can be tested alone."""
+
+    def __init__(self, fn):
+        self.fn = fn
+
+    async def call(self, name, body):
+        return self.fn(httpx.Request("POST", f"https://jobs.example/{name}", json={"p_token": "tok", **body})).json()
+
+
 def test_alert_check_only_announces_real_platforms():
     import asyncio
 
@@ -252,7 +263,7 @@ def test_alert_check_only_announces_real_platforms():
     s = Settings(supabase_url="https://x.supabase.co", supabase_key="pk", job_token="tok")
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
-            return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
+            return await run_alert_check(s, http, Titles(), jobs=_Jobs(supa))  # type: ignore[arg-type]
     out = asyncio.run(go())
     assert out == {"checked": 2, "announced": 1, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "errors": 0}
     delivered = [b for n, b in calls if n == "alerts_deliver"]
@@ -336,7 +347,7 @@ def test_alert_check_pushes_and_drops_expired_subscriptions():
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(web)) as http:
-            return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
+            return await run_alert_check(s, http, Titles(), jobs=_Jobs(web))  # type: ignore[arg-type]
 
     out = asyncio.run(go())
     assert out["announced"] == 1 and out["pushed"] == 1 and out["errors"] == 0
@@ -404,7 +415,7 @@ def test_release_day_notice_is_sent_once_and_claims_no_platform():
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
-            return await run_alert_check(s, http, Titles())  # type: ignore[arg-type]
+            return await run_alert_check(s, http, Titles(), jobs=_Jobs(supa))  # type: ignore[arg-type]
 
     out = asyncio.run(go())
     assert out["released"] == 1 and out["announced"] == 0 and out["errors"] == 0
@@ -412,45 +423,6 @@ def test_release_day_notice_is_sent_once_and_claims_no_platform():
     assert len(sent) == 1 and sent[0]["p_tmdb_id"] == 1  # title 2 was already told
     assert "No streaming platform is listed yet" in sent[0]["p_body"] and sent[0]["p_kind"] == "released"
     assert not [1 for n, _ in calls if n == "alerts_deliver"]
-
-
-def test_push_test_sends_to_the_signed_in_users_devices_only(monkeypatch):
-    import base64
-
-    from cryptography.hazmat.primitives import serialization as ser
-    from cryptography.hazmat.primitives.asymmetric import ec
-    from fastapi.testclient import TestClient
-    from py_vapid import Vapid
-
-    def b64(b: bytes) -> str:
-        return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
-
-    v = Vapid()
-    v.generate_keys()
-    pub = b64(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(ser.Encoding.X962, ser.PublicFormat.UncompressedPoint))
-    subs = [{"endpoint": "https://push.example/a", "p256dh": pub, "auth": b64(b"0123456789abcdef")}]
-    seen: dict = {}
-
-    def web(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "x.supabase.co":
-            seen["auth"] = request.headers.get("authorization")
-            return httpx.Response(200, json=subs)
-        if request.url.host == "push.example":
-            seen["urgency"] = request.headers.get("urgency")
-            return httpx.Response(201)
-        return httpx.Response(404)
-
-    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
-    monkeypatch.setenv("SUPABASE_KEY", "pk")
-    monkeypatch.setenv("VAPID_PRIVATE_KEY", b64(v.private_key.private_numbers().private_value.to_bytes(32, "big")))
-    monkeypatch.setenv("TMDB_API_KEY", "k")
-    config.get_settings.cache_clear()
-    with TestClient(create_app(httpx.MockTransport(web))) as c:
-        assert c.post("/api/push/test").status_code == 401  # no login token
-        r = c.post("/api/push/test", headers={"Authorization": "Bearer user-jwt"})
-        assert r.json() == {"devices": 1, "delivered": 1, "gone": 0, "failed": 0}
-        assert seen["auth"] == "Bearer user-jwt" and seen["urgency"] == "high"
-    config.get_settings.cache_clear()
 
 
 def test_cors_preflight_allows_the_post_used_by_the_test_notification_button(client):
@@ -517,7 +489,7 @@ def test_day_before_after_release_digest_and_language_stages():
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
-            return await run_alert_check(s, http, Titles(), now=now)  # type: ignore[arg-type]
+            return await run_alert_check(s, http, Titles(), jobs=_Jobs(supa), now=now)  # type: ignore[arg-type]
 
     out = asyncio.run(go())
     assert out["reminded"] == 1 and out["after"] == 1 and out["digest"] == 2 and out["language"] == 1 and out["errors"] == 0
@@ -561,7 +533,7 @@ def test_digest_start_hour_gate_and_pushes_are_capped_per_device(monkeypatch):
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
-            return await run_alert_check(s, http, Titles(), now=early)  # type: ignore[arg-type]
+            return await run_alert_check(s, http, Titles(), jobs=_Jobs(supa), now=early)  # type: ignore[arg-type]
 
     out = asyncio.run(go())
     assert out["errors"] == 0 and "digest_users" not in calls

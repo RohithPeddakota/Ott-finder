@@ -1,0 +1,244 @@
+import boto3
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from moto import mock_aws
+
+from app.main import create_app
+from app.store import T, Store
+
+TOKENS = {
+    "a": {"email": "Alice@Example.com", "email_verified": True, "name": "Alice"},
+    "b": {"email": "bob@example.com", "email_verified": True},
+    "g": {"email": "alice@example.com", "email_verified": False, "identities": '[{"providerName":"Google"}]'},
+    "u": {"email": "eve@example.com", "email_verified": False},
+}
+
+
+def verify(token):
+    import jwt
+
+    if token not in TOKENS:
+        raise jwt.InvalidTokenError("bad")
+    return TOKENS[token]
+
+
+WEB = {"fn": lambda r: httpx.Response(404)}
+
+
+class FakeCognito:
+    def __init__(self):
+        self.deleted = []
+
+    def list_users(self, UserPoolId, Filter):
+        return {"Users": [{"Username": "u1"}, {"Username": "Google_123"}]}
+
+    def admin_delete_user(self, UserPoolId, Username):
+        self.deleted.append(Username)
+
+
+@pytest.fixture
+def env(monkeypatch):
+    monkeypatch.setenv("COGNITO_POOL_ID", "pool")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    with mock_aws():
+        db = boto3.resource("dynamodb", region_name="ap-south-1")
+        keys = {"library": ("uid", "sk"), "ratings": ("uid", "sk"), "rating_stats": ("title", None), "alerts": ("uid", "sk"), "notifications": ("uid", "sk"),
+                "push": ("uid", "endpoint"), "prefs": ("uid", None), "taste": ("uid", None), "auto_sent": ("uid", "sk"), "searches": ("day", "term"), "rate": ("bucket", None)}
+        for k, (h, r) in keys.items():
+            ks = [{"AttributeName": h, "KeyType": "HASH"}] + ([{"AttributeName": r, "KeyType": "RANGE"}] if r else [])
+            at = [{"AttributeName": n, "AttributeType": "S"} for n in ([h] + ([r] if r else []))]
+            db.create_table(TableName=T[k], KeySchema=ks, AttributeDefinitions=at, BillingMode="PAY_PER_REQUEST")
+        cog = FakeCognito()
+        store = Store(resource=db)
+        with TestClient(create_app(httpx.MockTransport(lambda r: WEB["fn"](r)), store=store, verify=verify, cognito=cog)) as c:
+            c.store, c.cog = store, cog
+            yield c
+    get_settings.cache_clear()
+
+
+def h(t):
+    return {"Authorization": f"Bearer {t}"}
+
+
+def item(kind="watchlist", id=1, at="2026-01-01T00:00:00Z"):
+    return {"kind": kind, "media_type": "movie", "tmdb_id": id, "title": "Salaar", "poster": "https://image.tmdb.org/t/p/w342/x.jpg", "year": 2023, "at": at}
+
+
+def test_requires_valid_token(env):
+    assert env.get("/api/me/library").status_code == 401
+    assert env.get("/api/me/library", headers=h("zzz")).status_code == 401
+    assert env.get("/api/me/library", headers=h("u")).status_code == 401  # e-mail not verified
+
+
+def test_same_person_via_google_and_email_shares_data(env):
+    assert env.put("/api/me/library", json={"items": [item("favourite")]}, headers=h("a")).status_code == 200
+    rows = env.get("/api/me/library", headers=h("g")).json()
+    assert [r["tmdb_id"] for r in rows] == [1]
+    assert env.get("/api/me/library", headers=h("b")).json() == []
+
+
+def test_library_roundtrip_and_watchlist_creates_reminder(env):
+    env.put("/api/me/library", json={"items": [item("watchlist", 5), item("recent", 6)]}, headers=h("a"))
+    assert len(env.get("/api/me/library", headers=h("a")).json()) == 2
+    assert env.get("/api/me/alerts", headers=h("a")).json()["following"] == [{"media_type": "movie", "tmdb_id": 5}]
+    env.put("/api/me/prefs", json={"region": "US"}, headers=h("a"))
+    env.put("/api/me/library", json={"items": [item("watchlist", 7)]}, headers=h("a"))
+    assert env.store.alerts_list("alice@example.com")[-1]["region"] in ("IN", "US")
+    assert env.delete("/api/me/library?kind=watchlist&media_type=movie&tmdb_id=5", headers=h("a")).status_code == 200
+    assert {r["tmdb_id"] for r in env.get("/api/me/library", headers=h("a")).json()} == {6, 7}
+    env.delete("/api/me/library?kind=recent", headers=h("a"))
+    assert {r["tmdb_id"] for r in env.get("/api/me/library", headers=h("a")).json()} == {7}
+
+
+def test_guest_merge_keeps_existing(env):
+    env.put("/api/me/library", json={"items": [{**item("favourite"), "title": "Kept"}]}, headers=h("a"))
+    env.put("/api/me/library", json={"items": [{**item("favourite"), "title": "Guest"}], "keep_existing": True}, headers=h("a"))
+    assert env.get("/api/me/library", headers=h("a")).json()[0]["title"] == "Kept"
+
+
+def test_library_validation(env):
+    bad = {**item(), "poster": "http://evil.example/x.jpg"}
+    assert env.put("/api/me/library", json={"items": [bad]}, headers=h("a")).status_code == 422
+    assert env.put("/api/me/library", json={"items": [{**item(), "kind": "x"}]}, headers=h("a")).status_code == 422
+
+
+def test_ratings_average_and_changes(env):
+    assert env.get("/api/titles/movie/9/member-rating").json() == {"average": None, "count": 0}
+    env.put("/api/me/ratings/movie/9", json={"rating": 8}, headers=h("a"))
+    env.put("/api/me/ratings/movie/9", json={"rating": 5}, headers=h("b"))
+    assert env.get("/api/titles/movie/9/member-rating").json() == {"average": 6.5, "count": 2}
+    env.put("/api/me/ratings/movie/9", json={"rating": 10}, headers=h("a"))  # change, not a new vote
+    assert env.get("/api/titles/movie/9/member-rating").json() == {"average": 7.5, "count": 2}
+    assert env.get("/api/me/ratings/movie/9", headers=h("a")).json() == {"rating": 10}
+    env.delete("/api/me/ratings/movie/9", headers=h("b"))
+    assert env.get("/api/titles/movie/9/member-rating").json() == {"average": 10.0, "count": 1}
+    assert env.put("/api/me/ratings/movie/9", json={"rating": 11}, headers=h("a")).status_code == 422
+
+
+def test_alert_cap_and_notifications(env):
+    st = env.store
+    for i in range(1, 201):
+        st.alert_add("alice@example.com", "movie", i, "IN", "T", None, None)
+    r = env.post("/api/me/alerts", json={"media_type": "movie", "tmdb_id": 999, "title": "X"}, headers=h("a"))
+    assert r.status_code == 409 and "200" in r.json()["error"]["message"]
+    st.notify("alice@example.com", "movie", 1, "T", None, "Now streaming on Netflix")
+    n = env.get("/api/me/alerts", headers=h("a")).json()["notifications"]
+    assert n[0]["read_at"] is None and n[0]["body"].startswith("Now")
+    env.post("/api/me/notifications/read", headers=h("a"))
+    n = env.get("/api/me/alerts", headers=h("a")).json()["notifications"]
+    assert n[0]["read_at"]
+    env.delete("/api/me/notifications", params={"id": n[0]["id"]}, headers=h("a"))
+    assert env.get("/api/me/alerts", headers=h("a")).json()["notifications"] == []
+    env.delete("/api/me/alerts/movie/1", headers=h("a"))
+    assert len(env.get("/api/me/alerts", headers=h("a")).json()["following"]) == 199
+
+
+def test_push_cap_and_prefs_taste(env):
+    for i in range(10):
+        assert env.put("/api/me/push", json={"endpoint": f"https://push.example/{i}", "p256dh": "k", "auth": "a"}, headers=h("a")).status_code == 200
+    assert env.put("/api/me/push", json={"endpoint": "https://push.example/new", "p256dh": "k", "auth": "a"}, headers=h("a")).status_code == 409
+    assert env.put("/api/me/push", json={"endpoint": "https://push.example/3", "p256dh": "k", "auth": "a"}, headers=h("a")).status_code == 200  # same device again
+    assert env.get("/api/me/prefs", headers=h("a")).json()["digest"] is True
+    env.put("/api/me/prefs", json={"region": "in", "digest": False, "languages": ["te", "zz"]}, headers=h("a"))
+    p = env.get("/api/me/prefs", headers=h("a")).json()
+    assert p["digest"] is False and p["languages"] == ["te"] and p["region"] == "IN"
+    assert env.get("/api/me/taste", headers=h("a")).json() == {"taste": None}
+    env.put("/api/me/taste", json={"languages": ["te"], "people": [{"id": 1, "name": "Prabhas"}]}, headers=h("a"))
+    assert env.get("/api/me/taste", headers=h("a")).json()["taste"]["people"][0]["name"] == "Prabhas"
+
+
+def test_trending_and_abuse_guard(env):
+    for _ in range(3):
+        env.post("/api/search/log", json={"term": "Salaar"})
+    env.post("/api/search/log", json={"term": "single"})
+    assert env.get("/api/search/trending").json() == ["salaar"]
+    results = [env.post("/api/search/log", json={"term": "spam"}).json()["logged"] for _ in range(8)]
+    assert results.count(True) == 5  # per-term limit per minute
+
+
+def test_delete_account_removes_everything(env):
+    env.put("/api/me/library", json={"items": [item("favourite")]}, headers=h("a"))
+    env.put("/api/me/ratings/movie/9", json={"rating": 8}, headers=h("a"))
+    env.put("/api/me/prefs", json={}, headers=h("a"))
+    assert env.delete("/api/me", headers=h("a")).status_code == 200
+    assert env.get("/api/me/library", headers=h("a")).json() == []
+    assert env.get("/api/titles/movie/9/member-rating").json() == {"average": None, "count": 0}
+    assert env.cog.deleted == ["u1", "Google_123"]
+
+
+def test_push_test_sends_to_the_signed_in_users_devices_only(env, monkeypatch):
+    import base64
+
+    from cryptography.hazmat.primitives import serialization as ser
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from py_vapid import Vapid
+
+    from app import config
+
+    b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+    v = Vapid()
+    v.generate_keys()
+    pub = b64(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(ser.Encoding.X962, ser.PublicFormat.UncompressedPoint))
+    seen = []
+    WEB["fn"] = lambda r: (seen.append(r.headers.get("urgency")) or httpx.Response(201)) if r.url.host == "push.example" else httpx.Response(404)
+    env.app.state.services.settings.vapid_private_key = b64(v.private_key.private_numbers().private_value.to_bytes(32, "big"))
+    env.store.push_add("alice@example.com", "https://push.example/a", pub, b64(b"0123456789abcdef"))
+    env.store.push_add("bob@example.com", "https://push.example/b", pub, b64(b"0123456789abcdef"))
+    assert env.post("/api/push/test").status_code == 401
+    r = env.post("/api/push/test", headers=h("a"))
+    assert r.json() == {"devices": 1, "delivered": 1, "gone": 0, "failed": 0}
+    assert seen == ["high"]
+    WEB["fn"] = lambda r: httpx.Response(404)
+
+
+def test_store_jobs_full_flow(env):
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+
+    from app.jobs import StoreJobs
+
+    st = env.store
+    A, B = "alice@example.com", "bob@example.com"
+    jobs = StoreJobs(st)
+    run = lambda name, **kw: asyncio.run(jobs.call(name, kw))
+    st.alert_add(A, "movie", 1, "IN", "Film", None, 2026)
+    st.alert_add(B, "movie", 1, "IN", "Film", None, 2026)
+    st.prefs_put(B, "IN", True, False, True, ["te"])  # Bob turned off the day-before reminder
+    st.push_add(A, "https://push.example/a", "k", "a")
+    due = run("alerts_due")
+    assert due == [{"media_type": "movie", "tmdb_id": 1, "region": "IN", "released": False, "reminded": False}]
+    assert len(run("push_targets", p_media_type="movie", p_tmdb_id=1, p_region="IN", p_kind="before")) == 1
+    assert run("alerts_notice", p_media_type="movie", p_tmdb_id=1, p_region="IN", p_kind="before", p_body="Digital release is tomorrow") == 1
+    assert [n["body"] for n in st.notifications_list(A)] == ["Digital release is tomorrow"] and st.notifications_list(B) == []
+    assert run("alerts_due")[0]["reminded"] is True
+    assert run("alerts_notice", p_media_type="movie", p_tmdb_id=1, p_region="IN", p_kind="before", p_body="again") == 0  # once only
+    assert run("alerts_deliver", p_media_type="movie", p_tmdb_id=1, p_region="IN", p_platforms=["Netflix", "Hotstar"]) == 2
+    assert run("alerts_due") == []  # announced titles are done
+    assert st.notifications_list(A)[0]["body"] == "Now streaming on Netflix, Hotstar"
+    # nudge two days later, unless the person already opened or saved the title
+    assert run("alerts_after_run") == []  # too early
+    old = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+    for uid in (A, B):
+        st.alert_update(uid, "movie#1", notified_at=old)
+    st.library_put(B, [item("favourite", 1)])
+    nudges = run("alerts_after_run")
+    assert len(nudges) == 1 and nudges[0]["body"].startswith("Ready to watch? Now streaming on Netflix") and nudges[0]["endpoint"] == "https://push.example/a"
+    assert run("alerts_after_run") == []  # never twice
+    assert st.notifications_list(B)[0]["body"].startswith("Now streaming")  # Bob had no nudge
+    # digest: only people with a phone saved, region match, once a day
+    assert run("digest_users", p_region="IN", p_day="2026-12-23") == [{"user_id": A}]
+    sent = run("digest_send", p_user_ids=[A], p_day="2026-12-23", p_media_type="movie", p_tmdb_id=1, p_title="New on OTT today", p_poster=None, p_body="x")
+    assert [d["endpoint"] for d in sent] == ["https://push.example/a"]
+    assert run("digest_users", p_region="IN", p_day="2026-12-23") == []
+    assert run("digest_users", p_region="IN", p_day="2026-12-24") == [{"user_id": A}]
+    # language alerts: only people who saved languages; each title once per person
+    assert run("lang_users", p_region="IN") == [{"user_id": B, "languages": ["te"]}]
+    args = dict(p_user_id=B, p_media_type="movie", p_tmdb_id=77, p_title="Telugu Film", p_poster=None, p_body="New Telugu title")
+    assert run("lang_send", **args) == [{"endpoint": None, "p256dh": None, "auth": None}]  # no phone: the bell only
+    assert run("lang_send", **args) == []
+    # dead subscriptions are removed
+    run("push_drop", p_endpoint="https://push.example/a")
+    assert st.push_list(A) == []

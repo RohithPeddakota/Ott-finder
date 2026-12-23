@@ -6,7 +6,7 @@ Stages, each isolated so one failure cannot stop the others:
 2. A nudge two days after "Now streaming", unless the person already opened or saved the title.
 3. From 9:00 IST: a daily digest of titles that just reached a platform, and language alerts for the languages people picked.
 
-The database functions are guarded by a shared secret (JOB_TOKEN, set only in the Lambda environment)."""
+The data steps live in jobs.py (DynamoDB); nothing here is reachable from the website."""
 
 import asyncio
 import json
@@ -21,7 +21,9 @@ from .catalog import CatalogService
 from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .config import Settings, get_settings
 from .constants import HOME_LANGUAGES, LANGUAGE_NAMES
+from .jobs import StoreJobs
 from .push import send_push
+from .store import Store
 from .titles import TitleService
 
 log = logging.getLogger("alerts")
@@ -40,18 +42,14 @@ def _short(text: str, n: int = 200) -> str:
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 
 
-async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: TitleService, limit: int = 60, now: datetime | None = None) -> dict[str, Any]:
-    if not (settings.supabase_url and settings.supabase_key and settings.job_token):
-        return {"skipped": "SUPABASE_URL, SUPABASE_KEY or JOB_TOKEN is not set"}
+async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: TitleService, limit: int = 60, now: datetime | None = None, jobs: Any = None) -> dict[str, Any]:
+    if jobs is None:
+        return {"skipped": "no data store given"}
     now = now or datetime.now(IST)
     today = now.date()
-    base = f"{settings.supabase_url.rstrip('/')}/rest/v1/rpc"
-    headers = {"apikey": settings.supabase_key, "Content-Type": "application/json"}
 
     async def rpc(name: str, body: dict[str, Any]) -> Any:
-        r = await http.post(f"{base}/{name}", json={"p_token": settings.job_token, **body}, headers=headers)
-        r.raise_for_status()
-        return r.json()
+        return await jobs.call(name, body)
 
     summary: dict[str, Any] = {"checked": 0, "announced": 0, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "errors": 0}
     push_on = bool(settings.vapid_private_key)
@@ -176,7 +174,8 @@ async def run_standalone() -> dict[str, Any]:
     """Entry point for the scheduled Lambda event (no web request involved)."""
     settings = get_settings()
     async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), headers={"User-Agent": "OTT-Finder/1.0"}) as http:
+        jobs = StoreJobs(Store(settings.cognito_region))
         tmdb, omdb, wm = TMDBClient(settings, http), OMDbClient(settings, http), WatchmodeClient(settings, http)
         catalog = CatalogService(tmdb, omdb, settings.default_region)
         titles = TitleService(tmdb, omdb, wm, catalog, MotnClient(settings, http))
-        return await run_alert_check(settings, http, titles)
+        return await run_alert_check(settings, http, titles, jobs=jobs)
