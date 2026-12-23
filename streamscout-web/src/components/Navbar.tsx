@@ -1,7 +1,7 @@
 import { Bookmark, Clapperboard, Compass, CalendarClock, Home, LogOut, Moon, Music2, Radio, Search, Sun, Tv, User } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Link, useLocation } from 'react-router-dom'
-import { LIVE_TV_ENABLED } from '../config'
+import { LIVE_TV_ENABLED, MUSIC_ENABLED } from '../config'
 import { useAlerts } from '../context/AlertsContext'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from '../context/RegionContext'
@@ -21,7 +21,7 @@ const allLinks = [
 { to: '/music', label: 'Music', icon: Music2, end: true },
 { to: '/live', label: 'Live TV', icon: Radio, end: true },
 ]
-const links = allLinks.filter((l) => LIVE_TV_ENABLED || l.to !== '/live')
+const links = allLinks.filter((l) => (LIVE_TV_ENABLED || l.to !== '/live') && (MUSIC_ENABLED || l.to !== '/music'))
 const mobileLinks = [...links.filter((l) => l.label !== 'Browse'), { to: '/library', label: 'Library', icon: Bookmark, end: true }]
 export function Navbar() {
 const { theme, toggle } = useTheme()

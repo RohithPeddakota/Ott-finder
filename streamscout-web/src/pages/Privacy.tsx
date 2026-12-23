@@ -1,3 +1,4 @@
+import { MUSIC_ENABLED } from '../config'
 import { useEffect } from 'react'
 
 const REPO_ISSUES = 'https://github.com/RohithPeddakota/Ott-finder/issues'
@@ -77,9 +78,11 @@ export default function Privacy() {
             </a>
             . In Profile, Settings you can turn trailers off, limit them to Wi-Fi, and choose a lower video quality to use less mobile data.
           </p>
+          {MUSIC_ENABLED && (
           <p>
             Songs are played by YouTube&apos;s embedded player. A song loads only after you press play, and then YouTube can see your IP address and may set its own cookies, under Google&apos;s privacy policy. When you search for music, your search words are sent to YouTube through our server, which does not tell YouTube who you are. We do not host any audio.
           </p>
+          )}
         </section>
 
         <section>

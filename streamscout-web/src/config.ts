@@ -19,6 +19,8 @@ export const TURNSTILE_SITE_KEY = '0x4AAAAAAG12D-Vl6Dqo-i1r'
 
 // Live TV is built but switched off. Set to true to show the nav link and the /live page.
 export const LIVE_TV_ENABLED = false
+/** Music page, movie songs and the player. Switched off for now; the code is kept so it can be turned back on. */
+export const MUSIC_ENABLED = false
 
 // When true, visitors must sign in to see the Where to watch section. Set to false to show it to everyone.
 export const REQUIRE_LOGIN_FOR_AVAILABILITY = true

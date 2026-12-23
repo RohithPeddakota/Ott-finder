@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { AuthModal } from './components/AuthModal'
 import { TasteOnboarding } from './components/TasteOnboarding'
-import { LIVE_TV_ENABLED, REQUIRE_LOGIN_TO_ENTER } from './config'
+import { LIVE_TV_ENABLED, MUSIC_ENABLED, REQUIRE_LOGIN_TO_ENTER } from './config'
 import { useAuth } from './context/AuthContext'
 import ComingSoon from './pages/ComingSoon'
 import Welcome from './pages/Welcome'
@@ -79,8 +79,8 @@ return (
 <Route path="/library" element={<Library />} />
 {LIVE_TV_ENABLED && <Route path="/live" element={<LiveTV />} />}
 <Route path="/profile" element={<Profile />} />
-<Route path="/music" element={<MusicPage />} />
-<Route path="/music/upload" element={<MusicUploadPage />} />
+{MUSIC_ENABLED && <Route path="/music" element={<MusicPage />} />}
+{MUSIC_ENABLED && <Route path="/music/upload" element={<MusicUploadPage />} />}
 <Route path="/coming-soon" element={<ComingSoon />} />
 <Route path="/privacy" element={<Privacy />} />
 <Route path="/terms" element={<Terms />} />
@@ -91,8 +91,8 @@ return (
 </div>
 </main>
 <Footer />
-<MusicPlayerBar />
-<AudioPlayerBar />
+{MUSIC_ENABLED && <MusicPlayerBar />}
+{MUSIC_ENABLED && <AudioPlayerBar />}
 <CookieNotice />
 <AuthModal />
 <TasteOnboarding />

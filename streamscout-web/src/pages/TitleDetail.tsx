@@ -1,3 +1,4 @@
+import { MUSIC_ENABLED } from '../config'
 import { useQuery } from '@tanstack/react-query'
 import { Calendar, Clock, ExternalLink, Globe, Languages, Play, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -141,7 +142,7 @@ Trailer on YouTube <ExternalLink className="h-3.5 w-3.5" aria-hidden />
 <PeopleRow people={d.crew} />
 </section>
 )}
-{d.media_type === 'movie' && <MovieSongs title={d.title} year={d.year} />}
+{MUSIC_ENABLED && d.media_type === 'movie' && <MovieSongs title={d.title} year={d.year} />}
 {d.similar.length > 0 && <Row title={`Similar ${d.media_type === 'tv' ? 'series' : 'movies'}`} items={d.similar} />}
 {d.recommendations.length > 0 && <Row title="You might also like" items={d.recommendations} />}
 </div>
