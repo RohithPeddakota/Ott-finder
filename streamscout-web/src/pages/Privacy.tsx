@@ -32,7 +32,7 @@ export default function Privacy() {
           <h2>What we collect and why</h2>
           <ul>
             <li>
-              <b>Your account.</b> When you sign in with Google, X or an email address, we receive your email address and, from Google or X, the name and profile picture you share. We use them to sign you in and to show your name and picture on your profile. Sign-in is handled by Supabase.
+              <b>Your account.</b> When you sign in with Google or an email address, we receive your email address and, from Google, the name and profile picture you share. We use them to sign you in and to show your name and picture on your profile. Sign-in is handled by Amazon Web Services (Amazon Cognito).
             </li>
             <li>
               <b>Your lists and ratings.</b> The titles on your watchlist, favourites and recently viewed list, and the ratings you give. We keep them so they are there when you come back.
@@ -99,7 +99,7 @@ export default function Privacy() {
               <b>Small notes</b> such as that you closed the cookie notice or have already seen the opening screen.
             </li>
             <li>
-              <b>Bot check:</b> when you sign in with an email address, Cloudflare Turnstile runs a check to block bots and may set its own cookies for that.
+              <b>Bot check:</b> when you create an account with an email address, Cloudflare Turnstile runs a check to block bots and may set its own cookies for that.
             </li>
           </ul>
           <p className="mt-2">
@@ -111,13 +111,13 @@ export default function Privacy() {
           <h2>Services that handle data for us</h2>
           <ul>
             <li>
-              <b>Supabase</b> stores accounts and saved data, and runs sign-in. The database is in Singapore.
+              <b>Amazon Web Services</b> stores accounts (Amazon Cognito) and saved data (Amazon DynamoDB), and runs StreamScout&apos;s server. They are in Mumbai, India.
             </li>
             <li>
               <b>Amazon Web Services</b> hosts the website and the server that answers its requests, in India (Mumbai).
             </li>
             <li>
-              <b>Cloudflare Turnstile</b> checks that email sign-ins come from people, not bots.
+              <b>Cloudflare Turnstile</b> checks that new email sign-ups come from people, not bots.
             </li>
             <li>
               <b>TMDB, OMDb, Watchmode and Movie of the Night</b> supply the movie data, ratings and where-to-watch information. They do not receive your account details. Your browser loads posters from TMDB, so TMDB can see your IP address.

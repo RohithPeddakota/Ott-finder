@@ -2,9 +2,9 @@ import { Loader2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { account } from '../lib/account'
 import { useToast } from '../context/ToastContext'
 import { AVATAR_KEY, IMAGE_KEY, announceAvatarChange } from '../lib/avatar'
-import { supabase } from '../lib/supabase'
 
 const WORD = 'DELETE'
 
@@ -19,11 +19,12 @@ export function DeleteAccount() {
   const [error, setError] = useState('')
 
   async function remove() {
-    if (!supabase || typed.trim().toUpperCase() !== WORD) return
+    if (typed.trim().toUpperCase() !== WORD) return
     setBusy(true)
     setError('')
-    const { error: err } = await supabase.rpc('delete_my_account')
-    if (err) {
+    try {
+      await account('DELETE', '/me')
+    } catch {
       setBusy(false)
       setError("We couldn't delete your account. Check your connection and try again.")
       return

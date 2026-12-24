@@ -1,20 +1,20 @@
-import type { User } from '@supabase/supabase-js'
+import type { AppUser } from '../context/AuthContext'
 import { AVATARS, useAvatar } from '../lib/avatar'
 import { cn } from '../lib/utils'
 
-function socialPhoto(user: User): string | null {
+function socialPhoto(user: AppUser): string | null {
   const m = user.user_metadata ?? {}
   const url = typeof m.avatar_url === 'string' ? m.avatar_url : typeof m.picture === 'string' ? m.picture : ''
   return /^https:\/\//.test(url) ? url : null
 }
 
-function initial(user: User): string {
+function initial(user: AppUser): string {
   const name = typeof user.user_metadata?.full_name === 'string' ? (user.user_metadata.full_name as string) : ''
   return (name || user.email || '?').trim().charAt(0).toUpperCase() || '?'
 }
 
 /** Round profile picture: the title artwork picked on the profile page, else the sign-in photo, else a coloured initial. */
-export function UserAvatar({ user, className }: { user: User; className?: string }) {
+export function UserAvatar({ user, className }: { user: AppUser; className?: string }) {
   const { avatar, image } = useAvatar()
   const src = image?.url ?? socialPhoto(user)
   return src ? (

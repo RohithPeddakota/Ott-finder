@@ -4,15 +4,14 @@ import { AuthModal } from './components/AuthModal'
 import { TasteOnboarding } from './components/TasteOnboarding'
 import { LIVE_TV_ENABLED, MUSIC_ENABLED, REQUIRE_LOGIN_TO_ENTER } from './config'
 import { useAuth } from './context/AuthContext'
+import AuthCallback from './pages/AuthCallback'
 import ComingSoon from './pages/ComingSoon'
 import Welcome from './pages/Welcome'
 import { SplashIntro } from './components/SplashIntro'
 import { CookieNotice } from './components/CookieNotice'
 import { Footer } from './components/Footer'
-import { AudioPlayerBar } from './components/AudioPlayerBar'
 import { MusicPlayerBar } from './components/MusicPlayerBar'
 import MusicPage from './pages/Music'
-import MusicUploadPage from './pages/MusicUpload'
 import { Navbar } from './components/Navbar'
 import { useUpdateCheck } from './hooks/useUpdateCheck'
 import Browse from './pages/Browse'
@@ -78,9 +77,9 @@ return (
 <Route path="/browse" element={<Browse />} />
 <Route path="/library" element={<Library />} />
 {LIVE_TV_ENABLED && <Route path="/live" element={<LiveTV />} />}
+<Route path="/auth/callback" element={<AuthCallback />} />
 <Route path="/profile" element={<Profile />} />
 {MUSIC_ENABLED && <Route path="/music" element={<MusicPage />} />}
-{MUSIC_ENABLED && <Route path="/music/upload" element={<MusicUploadPage />} />}
 <Route path="/coming-soon" element={<ComingSoon />} />
 <Route path="/privacy" element={<Privacy />} />
 <Route path="/terms" element={<Terms />} />
@@ -92,7 +91,6 @@ return (
 </main>
 <Footer />
 {MUSIC_ENABLED && <MusicPlayerBar />}
-{MUSIC_ENABLED && <AudioPlayerBar />}
 <CookieNotice />
 <AuthModal />
 <TasteOnboarding />

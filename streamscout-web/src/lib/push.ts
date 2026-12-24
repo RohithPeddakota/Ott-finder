@@ -1,5 +1,5 @@
-import { API_BASE, VAPID_PUBLIC_KEY } from '../config'
-import { supabase } from './supabase'
+import { VAPID_PUBLIC_KEY } from '../config'
+import { account, AccountError } from './account'
 
 export type PushState = 'unsupported' | 'denied' | 'off' | 'on'
 
@@ -31,7 +31,7 @@ export async function pushState(): Promise<PushState> {
 
 /** Ask permission, subscribe this browser, and save the subscription to the signed-in account. */
 export async function enablePush(): Promise<PushState> {
-  if (!pushSupported() || !supabase) return 'unsupported'
+  if (!pushSupported()) return 'unsupported'
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off'
   const reg = await navigator.serviceWorker.register('/sw.js')
@@ -41,8 +41,12 @@ export async function enablePush(): Promise<PushState> {
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
   const json = sub.toJSON()
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('This browser did not give a usable push address.')
-  const { error } = await supabase.from('push_subscriptions').insert({ endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth })
-  if (error && error.code !== '23505') throw error // 23505: this device is already saved
+  try {
+    await account('PUT', '/me/push', { endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth }) // saving the same device again is fine
+  } catch (e) {
+    if (e instanceof AccountError && e.code === 'push_cap') throw new Error('You can use phone alerts on up to 10 devices.')
+    throw e
+  }
   return 'on'
 }
 
@@ -50,7 +54,11 @@ export async function enablePush(): Promise<PushState> {
 export async function disablePush(): Promise<void> {
   const sub = await (await registration())?.pushManager.getSubscription()
   if (!sub) return
-  if (supabase) await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint)
+  try {
+    await account('DELETE', `/me/push?endpoint=${encodeURIComponent(sub.endpoint)}`)
+  } catch {
+    /* the device is still removed from this browser below */
+  }
   await sub.unsubscribe()
 }
 
@@ -63,11 +71,11 @@ export interface PushTestResult {
 
 /** Asks the server to send a real test notification to this account's devices, optionally after a short wait so the site can be closed first. */
 export async function sendTestPush(delaySeconds: number): Promise<PushTestResult> {
-  const token = (await supabase?.auth.getSession())?.data.session?.access_token
-  if (!token) throw new Error('Sign in again to send a test notification.')
-  const res = await fetch(`${API_BASE}/push/test?delay=${delaySeconds}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-  if (!res.ok) throw new Error('The test could not be sent. Try again.')
-  return (await res.json()) as PushTestResult
+  try {
+    return await account<PushTestResult>('POST', `/push/test?delay=${delaySeconds}`)
+  } catch (e) {
+    throw new Error(e instanceof AccountError && e.status === 401 ? 'Sign in again to send a test notification.' : 'The test could not be sent. Try again.')
+  }
 }
 
 /** Checks this phone without involving the push service: permission, service worker, saved subscription, and a notification shown locally. */

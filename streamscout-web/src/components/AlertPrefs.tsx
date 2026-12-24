@@ -2,7 +2,7 @@ import { BellRing, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { supabase } from '../lib/supabase'
+import { account } from '../lib/account'
 
 const LANGS: Array<{ code: string; label: string }> = [
 { code: 'te', label: 'Telugu' },
@@ -19,12 +19,13 @@ const LANGS: Array<{ code: string; label: string }> = [
 ]
 
 interface Prefs {
+region: string
 digest: boolean
 day_before: boolean
 after_release: boolean
 languages: string[]
 }
-const DEFAULTS: Prefs = { digest: true, day_before: true, after_release: true, languages: [] }
+const DEFAULTS: Prefs = { region: 'IN', digest: true, day_before: true, after_release: true, languages: [] }
 
 const TOGGLES: Array<{ key: 'digest' | 'day_before' | 'after_release'; title: string; text: string }> = [
 { key: 'digest', title: 'New on OTT, daily', text: 'One notification each morning with titles that just reached a streaming platform.' },
@@ -42,20 +43,20 @@ const [failed, setFailed] = useState(false)
 const loaded = useRef(false)
 
 useEffect(() => {
-if (!supabase || !user) {
+if (!user) {
 setLoading(false)
 return
 }
 let alive = true
-void supabase
-.from('alert_prefs')
-.select('digest,day_before,after_release,languages')
-.eq('user_id', user.id)
-.maybeSingle()
-.then(({ data, error }) => {
+account<Prefs>('GET', '/me/prefs')
+.then((data) => {
+if (alive) setPrefs({ ...DEFAULTS, ...data, languages: data.languages ?? [] })
+})
+.catch(() => {
+if (alive) setFailed(true)
+})
+.finally(() => {
 if (!alive) return
-if (error) setFailed(true)
-else if (data) setPrefs({ ...DEFAULTS, ...data, languages: data.languages ?? [] })
 loaded.current = true
 setLoading(false)
 })
@@ -66,18 +67,18 @@ alive = false
 
 const save = useCallback(
 async (next: Prefs) => {
-if (!supabase || !user) return
+if (!user) return
 const prev = prefs
 setPrefs(next)
 setSaving(true)
-const { error } = await supabase.from('alert_prefs').upsert({ user_id: user.id, ...next }, { onConflict: 'user_id' })
-setSaving(false)
-if (error) {
+try {
+await account('PUT', '/me/prefs', next)
+toast('Alert settings saved')
+} catch {
 setPrefs(prev)
 toast("Couldn't save your alert settings. Try again.")
-} else {
-toast('Alert settings saved')
 }
+setSaving(false)
 },
 [prefs, user, toast],
 )

@@ -5,7 +5,6 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useRatingStats } from '../hooks/useRatingStats'
 import { api } from '../lib/api'
-import { supabaseConfigured } from '../lib/supabase'
 import type { MediaType, RatingValue } from '../lib/types'
 import { cn, compactNumber, safeHref } from '../lib/utils'
 import { ErrorState } from './ErrorState'
@@ -122,7 +121,7 @@ return (
 <Score label="IMDb" value={q.data.imdb} />
 <Score label="TMDB" value={q.data.tmdb} />
 </Group>
-{supabaseConfigured && <MemberRatings type={type} id={id} />}
+<MemberRatings type={type} id={id} />
 {q.data.notes.length > 0 && (
 <ul className="space-y-1 text-xs text-muted">
 {q.data.notes.map((n) => (

@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { disablePush, enablePush, pushState, sendTestPush, type PushState } from '../lib/push'
-import { supabase } from '../lib/supabase'
+import { account, AccountError } from '../lib/account'
 import type { CardLike, MediaType } from '../lib/types'
 import { useAuth } from '../context/AuthContext'
 import { useRegion } from './RegionContext'
 import { useToast } from './ToastContext'
 
 export interface AppNotification {
-  id: number
+  id: string
   media_type: MediaType
   tmdb_id: number
   title: string
@@ -23,7 +23,7 @@ interface AlertsValue {
   isFollowing: (type: MediaType, id: number) => boolean
   toggle: (card: CardLike) => Promise<void>
   markAllRead: () => Promise<void>
-  dismiss: (id: number) => Promise<void>
+  dismiss: (id: string) => Promise<void>
   push: PushState
   enablePhoneAlerts: () => Promise<void>
   disablePhoneAlerts: () => Promise<void>
@@ -76,13 +76,14 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
-    if (!supabase || !userId) return
-    const [a, n] = await Promise.all([
-      supabase.from('alerts').select('media_type,tmdb_id'),
-      supabase.from('notifications').select('id,media_type,tmdb_id,title,poster,body,created_at,read_at').order('created_at', { ascending: false }).limit(30),
-    ])
-    if (!a.error) setFollowing(new Set((a.data ?? []).map((r) => key(r.media_type as MediaType, r.tmdb_id as number))))
-    if (!n.error) setNotifications((n.data ?? []) as AppNotification[])
+    if (!userId) return
+    try {
+      const r = await account<{ following: Array<{ media_type: MediaType; tmdb_id: number }>; notifications: AppNotification[] }>('GET', '/me/alerts')
+      setFollowing(new Set(r.following.map((x) => key(x.media_type, x.tmdb_id))))
+      setNotifications(r.notifications)
+    } catch {
+      /* keep what is already shown; the next poll tries again */
+    }
   }, [userId])
 
   useEffect(() => {
@@ -103,7 +104,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(
     async (card: CardLike) => {
-      if (!supabase || !userId) {
+      if (!userId) {
         toast('Sign in to get reminders when titles reach OTT.')
         openModal()
         return
@@ -127,17 +128,17 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
         else next.add(k)
         return next
       })
-      const { error } = was
-        ? await supabase.from('alerts').delete().eq('media_type', card.media_type).eq('tmdb_id', card.id)
-        : await supabase.from('alerts').insert({ media_type: card.media_type, tmdb_id: card.id, region, title: card.title, poster: card.poster, year: card.year })
-      if (error) {
+      try {
+        if (was) await account('DELETE', `/me/alerts/${card.media_type}/${card.id}`)
+        else await account('POST', '/me/alerts', { media_type: card.media_type, tmdb_id: card.id, region, title: card.title.slice(0, 200), poster: card.poster, year: card.year })
+      } catch (e) {
         setFollowing((prev) => {
           const next = new Set(prev)
           if (was) next.add(k)
           else next.delete(k)
           return next
         })
-        toast(error.message.includes('200') ? 'You can follow up to 200 titles.' : 'Could not update the reminder. Try again.', 'error')
+        toast(e instanceof AccountError && e.code === 'alert_cap' ? 'You can follow up to 200 titles.' : 'Could not update the reminder. Try again.', 'error')
         return
       }
       toast(was ? 'Reminder removed.' : `We'll tell you when ${card.title} is streaming.`)
@@ -146,17 +147,25 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   )
 
   const markAllRead = useCallback(async () => {
-    if (!supabase || !userId) return
+    if (!userId) return
     const now = new Date().toISOString()
     setNotifications((list) => list.map((n) => (n.read_at ? n : { ...n, read_at: now })))
-    await supabase.from('notifications').update({ read_at: now }).is('read_at', null)
+    try {
+      await account('POST', '/me/notifications/read')
+    } catch {
+      /* the next poll shows the true state */
+    }
   }, [userId])
 
   const dismiss = useCallback(
-    async (id: number) => {
-      if (!supabase || !userId) return
+    async (id: string) => {
+      if (!userId) return
       setNotifications((list) => list.filter((n) => n.id !== id))
-      await supabase.from('notifications').delete().eq('id', id)
+      try {
+        await account('DELETE', `/me/notifications?id=${encodeURIComponent(id)}`)
+      } catch {
+        /* the next poll shows the true state */
+      }
     },
     [userId],
   )

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { supabase } from '../lib/supabase'
+import { account } from '../lib/account'
 import { useAuth } from '../context/AuthContext'
 
 export interface FavPerson {
@@ -27,26 +27,25 @@ export function TasteProvider({ children }: { children: ReactNode }) {
     setLanguages([])
     setPeople([])
     setHasChosen(false)
-    if (!supabase || !user) {
+    if (!user) {
       setReady(false)
       return
     }
     let alive = true
     setReady(false)
-    void supabase
-      .from('user_taste')
-      .select('languages,people')
-      .eq('user_id', user.id)
-      .maybeSingle()
-      .then(({ data, error }) => {
+    account<{ taste: { languages: string[]; people: FavPerson[] } | null }>('GET', '/me/taste')
+      .then(({ taste }) => {
         if (!alive) return
-        if (!error && data) {
-          setLanguages(data.languages ?? [])
-          setPeople((data.people as FavPerson[]) ?? [])
+        if (taste) {
+          setLanguages(taste.languages ?? [])
+          setPeople(taste.people ?? [])
           setHasChosen(true)
-        } else if (error) {
-          setHasChosen(true) // could not check; never nag the person with a prompt we cannot save
         }
+        setReady(true)
+      })
+      .catch(() => {
+        if (!alive) return
+        setHasChosen(true) // could not check; never nag the person with a prompt we cannot save
         setReady(true)
       })
     return () => {
@@ -56,11 +55,12 @@ export function TasteProvider({ children }: { children: ReactNode }) {
 
   const save = useCallback(
     async (langs: string[], favs: FavPerson[]) => {
-      if (!supabase || !user) return false
-      const { error } = await supabase
-        .from('user_taste')
-        .upsert({ user_id: user.id, languages: langs, people: favs, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
-      if (error) return false
+      if (!user) return false
+      try {
+        await account('PUT', '/me/taste', { languages: langs, people: favs })
+      } catch {
+        return false
+      }
       setLanguages(langs)
       setPeople(favs)
       setHasChosen(true)

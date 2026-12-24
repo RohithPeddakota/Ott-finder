@@ -61,6 +61,7 @@ const [tab, setTab] = useState<Tab>('overview')
 const [avatar, setAvatar] = useState<number>(readAvatar)
 const [image, setImage] = useState<TitleAvatar | null>(readImage)
 const [editing, setEditing] = useState(false)
+const [current, setCurrent] = useState('')
 const [password, setPassword] = useState('')
 const [confirm, setConfirm] = useState('')
 const [pwBusy, setPwBusy] = useState(false)
@@ -136,11 +137,12 @@ setPwMessage(null)
 if (password.length < 8) return setPwMessage({ text: 'Use at least 8 characters.', tone: 'error' })
 if (password !== confirm) return setPwMessage({ text: 'The two passwords do not match.', tone: 'error' })
 setPwBusy(true)
-const error = await updatePassword(password)
+const error = await updatePassword(current, password)
 setPwBusy(false)
 if (error) {
 setPwMessage({ text: error, tone: 'error' })
 } else {
+setCurrent('')
 setPassword('')
 setConfirm('')
 setPwMessage({ text: 'Password updated.', tone: 'ok' })
@@ -233,11 +235,15 @@ return (
 )}
 {tab === 'security' && (
 <section className="card-surface p-5" aria-labelledby="password-h">
-<h2 id="password-h" className="text-lg font-bold">{providers.includes('email') ? 'Change password' : 'Set a password'}</h2>
-{!providers.includes('email') && (
-<p className="mt-1 text-sm text-muted">You signed in with {providers.map((p) => PROVIDER_LABEL[p] ?? p).join(', ')}. Setting a password also lets you sign in with your email.</p>
-)}
+<h2 id="password-h" className="text-lg font-bold">Password</h2>
+{!providers.includes('email') ? (
+<p className="mt-1 text-sm text-muted">You sign in with {providers.map((p) => PROVIDER_LABEL[p] ?? p).join(', ')}, so there is no StreamScout password to change. Manage your password in your {providers.map((p) => PROVIDER_LABEL[p] ?? p).join(', ')} account.</p>
+) : (
 <form onSubmit={savePassword} className="mt-4 max-w-md space-y-3">
+<label className="block text-sm font-medium">
+Current password
+<input className="input mt-1" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+</label>
 <label className="block text-sm font-medium">
 New password
 <input className="input mt-1" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -255,6 +261,7 @@ Confirm new password
 {pwBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Update password
 </button>
 </form>
+)}
 </section>
 )}
 </div>

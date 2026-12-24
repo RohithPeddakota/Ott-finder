@@ -1,10 +1,9 @@
 // Public, non-secret build settings (Embarko does not read .env files at build time).
 export const API_BASE = 'https://tgxsyjqnpad6pvbj3gbdsfa3ke0whbbk.lambda-url.ap-south-1.on.aws/api'
-// Supabase project URL and publishable (anon) key are designed to be public in the browser.
-export const SUPABASE_URL = 'https://syoolmcqxwagyinkfcmf.supabase.co'
-export const SUPABASE_ANON_KEY = 'sb_publishable_VDALyKzN_CXFw3n8TkKpXw_nlBRa57A'
-// Mobile (SMS code) sign-in needs an SMS provider in Supabase. Turn this on once one is set up.
-export const MOBILE_LOGIN = false
+// Sign-in is AWS Cognito (Mumbai). These ids are public by design; they appear in every sign-in request.
+export const COGNITO_REGION = 'ap-south-1'
+export const COGNITO_CLIENT_ID = '7t0jhs6fi39a24n80k2cnjkbck'
+export const COGNITO_DOMAIN = 'streamscout-829947.auth.ap-south-1.amazoncognito.com'
 
 // Amazon Associates (India). The store ID is public by design: it appears in every affiliate link.
 // Set AFFILIATE_ENABLED to false to remove all affiliate links and the disclosure line.
@@ -13,8 +12,8 @@ export const AMAZON_ASSOCIATE_TAG = 'streamscout74-21'
 export const FIRE_TV_URL = `https://www.amazon.in/s?k=fire+tv+stick&tag=${AMAZON_ASSOCIATE_TAG}`
 export const PRIME_PLANS_URL = `https://www.amazon.in/prime?tag=${AMAZON_ASSOCIATE_TAG}`
 
-// Cloudflare Turnstile bot check on email sign-in and sign-up. The site key is public by design;
-// the secret key lives only in the Supabase dashboard (Authentication > Attack Protection).
+// Cloudflare Turnstile bot check on email sign-up. The site key is public by design;
+// the secret key lives only in the Lambda environment of the sign-up check function.
 export const TURNSTILE_SITE_KEY = '0x4AAAAAAG12D-Vl6Dqo-i1r'
 
 // Live TV is built but switched off. Set to true to show the nav link and the /live page.
