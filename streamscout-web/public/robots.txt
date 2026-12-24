@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /profile
 Disallow: /library
+Disallow: /auth/
 
 Sitemap: https://www.streamscout.dpdns.org/sitemap.xml

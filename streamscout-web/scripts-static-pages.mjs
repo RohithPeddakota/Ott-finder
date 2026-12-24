@@ -59,3 +59,7 @@ for (const page of ['privacy', 'terms']) {
   mkdirSync(`dist/${page}`, { recursive: true })
   writeFileSync(`dist/${page}/index.html`, out)
 }
+
+// The Google sign-in returns to /auth/callback. With no single-page-app rewrite on the host, that address needs its own copy of the app shell.
+mkdirSync('dist/auth/callback', { recursive: true })
+writeFileSync('dist/auth/callback/index.html', base.replace('</head>', '<meta name="robots" content="noindex" /></head>'))
