@@ -373,7 +373,7 @@ class TitleService:
             except (ApiError, NotConfigured) as exc:
                 warnings.append(f"{exc.message} Direct links are unavailable right now.")
         else:
-            warnings.append("Direct OTT links need a Watchmode API key (not configured); showing TMDB/JustWatch data.")
+            warnings.append("Direct watch links are not available for this title; the services listed come from TMDB/JustWatch.")
 
         # 2) TMDB (JustWatch data)
         region_data = ((raw.get("watch/providers") or {}).get("results") or {}).get(region)
