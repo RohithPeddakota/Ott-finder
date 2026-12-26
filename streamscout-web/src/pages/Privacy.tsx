@@ -166,11 +166,15 @@ export default function Privacy() {
         <section>
           <h2>Changes and contact</h2>
           <p>
-            If this policy changes, the date at the top changes too. To ask a question or request a copy of your data, open an issue on our{' '}
+            If this policy changes, the date at the top changes too. To ask a question, request a copy of your data or ask us to delete it, email{' '}
+            <a href="mailto:prohith446@gmail.com" className="font-semibold text-accent hover:underline">
+              prohith446@gmail.com
+            </a>
+            . You can also open an issue on our{' '}
             <a href={REPO_ISSUES} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent hover:underline">
               GitHub page
             </a>
-            . Please don&apos;t put private details in a public issue. Say you want to talk about your data and we will arrange a private way to reply.
+            , but please don&apos;t put private details in a public issue.
           </p>
         </section>
       </div>
