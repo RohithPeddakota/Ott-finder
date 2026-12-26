@@ -31,7 +31,7 @@ window.scrollTo(0, 0)
 }, [pathname])
 return null
 }
-const SITE_ORIGIN = 'https://www.streamscout.dpdns.org'
+const SITE_ORIGIN = 'https://streamscout.app'
 /** Each page names its own address for search engines, instead of every page claiming to be the home page. */
 function Canonical() {
 const { pathname } = useLocation()

@@ -4,4 +4,4 @@ Disallow: /profile
 Disallow: /library
 Disallow: /auth/
 
-Sitemap: https://www.streamscout.dpdns.org/sitemap.xml
+Sitemap: https://streamscout.app/sitemap.xml

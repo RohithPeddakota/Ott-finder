@@ -2,7 +2,7 @@
 
 Find where to watch any movie or web series in India, with ratings from IMDb, Rotten Tomatoes and Metacritic.
 
-**Live site:** https://www.streamscout.dpdns.org
+**Live site:** https://streamscout.app
 
 **Stack:** React, TypeScript and Tailwind (Vite) on the frontend. FastAPI (Python) on the backend. Supabase for accounts and saved lists.
 

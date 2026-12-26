@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 
 if (!existsSync('dist/index.html')) process.exit(1)
-const SITE = 'https://www.streamscout.dpdns.org'
+const SITE = 'https://streamscout.app'
 const TMP = resolve('.prerender.tmp.mjs')
 
 const entry = `
@@ -50,8 +50,8 @@ for (const page of ['privacy', 'terms']) {
   const url = `${SITE}/${page}`
   const { title, description } = META[page]
   let out = base
-    .replace('<link rel="canonical" href="https://www.streamscout.dpdns.org/" />', `<link rel="canonical" href="${url}" />`)
-    .replace('<meta property="og:url" content="https://www.streamscout.dpdns.org/" />', `<meta property="og:url" content="${url}" />`)
+    .replace('<link rel="canonical" href="https://streamscout.app/" />', `<link rel="canonical" href="${url}" />`)
+    .replace('<meta property="og:url" content="https://streamscout.app/" />', `<meta property="og:url" content="${url}" />`)
     .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${description}" />`)
   if (!out.includes('<div id="root"></div>')) throw new Error('root element not found in dist/index.html')

@@ -18,7 +18,7 @@ export default function Privacy() {
       <div className="mt-6 space-y-7 text-sm leading-relaxed [&_h2]:mb-1.5 [&_h2]:text-lg [&_h2]:font-bold [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">
         <section>
           <p>
-            StreamScout (<span className="whitespace-nowrap">www.streamscout.dpdns.org</span>) helps you find where to watch movies and web series in India and other countries. It is a personal project run by Rohith Peddakota in Vizianagaram, Andhra Pradesh, India. This page explains what information the site handles and why.
+            StreamScout (<span className="whitespace-nowrap">streamscout.app</span>) helps you find where to watch movies and web series in India and other countries. It is a personal project run by Rohith Peddakota in Vizianagaram, Andhra Pradesh, India. This page explains what information the site handles and why.
           </p>
           <p className="mt-2 font-semibold">The short version</p>
           <ul className="mt-1">

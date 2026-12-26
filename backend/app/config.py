@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     supabase_key: str = ""  # public publishable key; the job is authorised by job_token instead
     job_token: str = ""  # shared secret for the alert-check database functions (Lambda environment only)
     vapid_private_key: str = ""  # web push signing key (Lambda environment only); the public half is in the website code
-    vapid_subject: str = "https://www.streamscout.dpdns.org"
+    vapid_subject: str = "https://streamscout.app"
     cognito_region: str = "ap-south-1"  # sign-in (AWS Cognito); ids are public, only the Lambda needs them
     cognito_pool_id: str = ""
     cognito_client_id: str = ""
