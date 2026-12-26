@@ -63,3 +63,19 @@ for (const page of ['privacy', 'terms']) {
 // The Google sign-in returns to /auth/callback. With no single-page-app rewrite on the host, that address needs its own copy of the app shell.
 mkdirSync('dist/auth/callback', { recursive: true })
 writeFileSync('dist/auth/callback/index.html', base.replace('</head>', '<meta name="robots" content="noindex" /></head>'))
+
+// Same reason for every other page: give each sitemap address (and the menu pages left out of it) its own copy of the app shell,
+// so a direct visit or a refresh does not return "Not Found". Titles that are not in the sitemap still need a host rewrite rule.
+const listed = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => new URL(m[1]).pathname)
+for (const path of new Set([...listed, '/browse', '/coming-soon', '/library', '/profile'])) {
+  const route = path.replace(/^\/+|\/+$/g, '')
+  if (!route || existsSync(`dist/${route}/index.html`)) continue // home, and the pages written above
+  const url = `${SITE}/${route}`
+  mkdirSync(`dist/${route}`, { recursive: true })
+  writeFileSync(
+    `dist/${route}/index.html`,
+    base
+      .replace('<link rel="canonical" href="https://streamscout.app/" />', `<link rel="canonical" href="${url}" />`)
+      .replace('<meta property="og:url" content="https://streamscout.app/" />', `<meta property="og:url" content="${url}" />`),
+  )
+}
