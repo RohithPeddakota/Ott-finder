@@ -163,7 +163,7 @@ staleTime: 10 * 60_000,
 retry: (count, err) => (err as { status?: number }).status !== 404 && count < 1,
 })
 useEffect(() => {
-if (q.data) document.title = `${q.data.title}${q.data.year ? ` (${q.data.year})` : ''} - Where to watch | StreamScout`
+if (q.data) document.title = `${q.data.title}${q.data.year ? ` (${q.data.year})` : ''} - Where to watch on OTT | StreamScout`
 return () => {
 document.title = 'StreamScout - Where to watch any movie or series'
 }
