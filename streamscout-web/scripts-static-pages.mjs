@@ -102,6 +102,53 @@ function describe(page, t) {
     .replace(/<meta property="og:description" content="[^"]*" \/>/, () => `<meta property="og:description" content="${description}" />`)
     .replace('<div id="root"></div>', () => `<div id="root"><h1>${esc(name)}</h1><p>${esc(t.overview || '')}</p></div>`)
 }
+// Language and genre list pages (src/lib/collections.ts has the same two lists). Each one gets the real titles from the API written into
+// its HTML, so a search engine reads the list without running the app. If the API is down, the page keeps the plain app shell.
+const LANGUAGE_PAGES = [['telugu', 'te', 'Telugu'], ['tamil', 'ta', 'Tamil'], ['hindi', 'hi', 'Hindi'], ['malayalam', 'ml', 'Malayalam'], ['kannada', 'kn', 'Kannada'], ['english', 'en', 'English'], ['bengali', 'bn', 'Bengali'], ['marathi', 'mr', 'Marathi'], ['punjabi', 'pa', 'Punjabi'], ['korean', 'ko', 'Korean'], ['japanese', 'ja', 'Japanese']]
+const GENRE_PAGES = [['action', 'Action', 28, 10759], ['comedy', 'Comedy', 35, 35], ['drama', 'Drama', 18, 18], ['thriller', 'Thriller', 53, 0], ['crime', 'Crime', 80, 80], ['horror', 'Horror', 27, 0], ['romance', 'Romance', 10749, 0], ['sci-fi', 'Sci-Fi', 878, 10765], ['mystery', 'Mystery', 9648, 9648], ['animation', 'Animation', 16, 16], ['family', 'Family', 10751, 10751]]
+async function getList(path) {
+  try {
+    const res = await fetch(`${API}${path}`, { signal: AbortSignal.timeout(20_000) })
+    return res.ok ? await res.json() : []
+  } catch {
+    return []
+  }
+}
+function writeCollection(route, title, heading, intro, items) {
+  const url = `${SITE}/${route}`
+  const seen = new Set()
+  const rows = items
+    .filter((t) => t && t.title && !seen.has(`${t.media_type}-${t.id}`) && seen.add(`${t.media_type}-${t.id}`))
+    .slice(0, 40)
+    .map((t) => `<li><a href="/title/${t.media_type}/${t.id}">${esc(t.title)}${t.year ? ` (${t.year})` : ''}</a></li>`)
+    .join('')
+  const description = esc(intro.length > 160 ? `${intro.slice(0, 157).trimEnd()}...` : intro)
+  mkdirSync(`dist/${route}`, { recursive: true })
+  writeFileSync(
+    `dist/${route}/index.html`,
+    base
+      .replace('<link rel="canonical" href="https://www.streamscout.app/" />', `<link rel="canonical" href="${url}" />`)
+      .replace('<meta property="og:url" content="https://www.streamscout.app/" />', `<meta property="og:url" content="${url}" />`)
+      .replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)}</title>`)
+      .replace(/<meta name="description" content="[^"]*" \/>/, () => `<meta name="description" content="${description}" />`)
+      .replace(/<meta property="og:title" content="[^"]*" \/>/, () => `<meta property="og:title" content="${esc(title)}" />`)
+      .replace(/<meta property="og:description" content="[^"]*" \/>/, () => `<meta property="og:description" content="${description}" />`)
+      .replace('<div id="root"></div>', () => `<div id="root"><h1>${esc(heading)}</h1><p>${esc(intro)}</p>${rows ? `<ul>${rows}</ul>` : ''}</div>`),
+  )
+  return rows ? items.length : 0
+}
+let collectionsFilled = 0
+for (const [slug, code, label] of LANGUAGE_PAGES) {
+  const items = await getList(`/latest/${code}`)
+  collectionsFilled += writeCollection(`latest/${slug}`, `New ${label} movies and web series on OTT | StreamScout`, `New ${label} movies and web series`, `The latest ${label} movies and web series, taken from TMDB. Open a title to see which OTT platforms stream it in your region.`, items) ? 1 : 0
+}
+for (const [slug, label, movie, tv] of GENRE_PAGES) {
+  const items = [...(movie ? await getList(`/discover/genre?type=movie&genre=${movie}`) : []), ...(tv ? await getList(`/discover/genre?type=tv&genre=${tv}`) : [])]
+  const kinds = movie && tv ? 'movies and web series' : 'movies'
+  collectionsFilled += writeCollection(`genre/${slug}`, `Popular ${label} ${kinds} on OTT | StreamScout`, `Popular ${label} ${kinds}`, `Popular ${label.toLowerCase()} ${kinds}, taken from TMDB. Open a title to see which OTT platforms stream it in your region.`, items) ? 1 : 0
+}
+console.log(`static-pages: ${collectionsFilled} of ${LANGUAGE_PAGES.length + GENRE_PAGES.length} list pages filled with titles`)
+
 for (const path of new Set([...listed, '/browse', '/coming-soon', '/library', '/profile'])) {
   const route = path.replace(/^\/+|\/+$/g, '')
   if (!route || existsSync(`dist/${route}/index.html`)) continue // home, and the pages written above

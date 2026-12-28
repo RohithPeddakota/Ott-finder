@@ -15,6 +15,7 @@ import MusicPage from './pages/Music'
 import { Navbar } from './components/Navbar'
 import { useUpdateCheck } from './hooks/useUpdateCheck'
 import Browse from './pages/Browse'
+import { LatestByLanguage, PopularByGenre } from './pages/Collection'
 import Home from './pages/Home'
 import Library from './pages/Library'
 import LiveTV from './pages/LiveTV'
@@ -81,6 +82,8 @@ return (
 <Route path="/profile" element={<Profile />} />
 {MUSIC_ENABLED && <Route path="/music" element={<MusicPage />} />}
 <Route path="/coming-soon" element={<ComingSoon />} />
+<Route path="/latest/:slug" element={<LatestByLanguage />} />
+<Route path="/genre/:slug" element={<PopularByGenre />} />
 <Route path="/privacy" element={<Privacy />} />
 <Route path="/terms" element={<Terms />} />
 <Route path="/title/:type/:id" element={<TitleDetailPage />} />
