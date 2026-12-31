@@ -161,6 +161,58 @@ for (const path of new Set([...listed, '/browse', '/coming-soon', '/library', '/
   writeFileSync(`dist/${route}/index.html`, t ? describe(page, t) : page)
 }
 
+// Person pages: popular people plus the top billed cast of the titles above get their own page, with a real name, biography and film list in the HTML.
+// They are added to dist/sitemap.xml too. Only people the API returned are written; nothing is invented, and a failed lookup writes no page.
+const personIds = new Set((await getList('/people/popular')).map((p) => p.id))
+for (const t of details.values()) for (const c of (t.cast || []).slice(0, 5)) if (c && c.id) personIds.add(c.id)
+const personQueue = [...personIds].slice(0, 400)
+const personDeadline = Date.now() + 3 * 60_000
+const personPages = []
+async function personWorker() {
+  while (personQueue.length && Date.now() < personDeadline) {
+    const id = personQueue.shift()
+    try {
+      const res = await fetch(`${API}/people/${id}`, { signal: AbortSignal.timeout(15_000) })
+      if (!res.ok) continue
+      const p = await res.json()
+      if (!p || !p.name) continue
+      const url = `${SITE}/person/${id}`
+      const films = [...(p.known_for || []), ...(p.filmography || [])]
+      const seen = new Set()
+      const rows = films
+        .filter((t) => t && t.title && !seen.has(`${t.media_type}-${t.id}`) && seen.add(`${t.media_type}-${t.id}`))
+        .slice(0, 30)
+        .map((t) => `<li><a href="/title/${t.media_type}/${t.id}">${esc(t.title)}${t.year ? ` (${t.year})` : ''}</a></li>`)
+        .join('')
+      const title = esc(`${p.name} - Movies and web series | StreamScout`)
+      const bio = (p.biography || '').replace(/\s+/g, ' ').trim()
+      const summary = `${p.name}${p.known_for_department ? `, ${p.known_for_department}` : ''}: movies and web series, and where to watch them on OTT. ${bio}`
+      const description = esc(summary.length > 160 ? `${summary.slice(0, 157).trimEnd()}...` : summary.trim())
+      mkdirSync(`dist/person/${id}`, { recursive: true })
+      writeFileSync(
+        `dist/person/${id}/index.html`,
+        base
+          .replace('<link rel="canonical" href="https://www.streamscout.app/" />', `<link rel="canonical" href="${url}" />`)
+          .replace('<meta property="og:url" content="https://www.streamscout.app/" />', `<meta property="og:url" content="${url}" />`)
+          .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+          .replace(/<meta name="description" content="[^"]*" \/>/, () => `<meta name="description" content="${description}" />`)
+          .replace(/<meta property="og:title" content="[^"]*" \/>/, () => `<meta property="og:title" content="${title}" />`)
+          .replace(/<meta property="og:description" content="[^"]*" \/>/, () => `<meta property="og:description" content="${description}" />`)
+          .replace('<div id="root"></div>', () => `<div id="root"><h1>${esc(p.name)}</h1>${bio ? `<p>${esc(bio.slice(0, 600))}</p>` : ''}${rows ? `<ul>${rows}</ul>` : ''}</div>`),
+      )
+      personPages.push(url)
+    } catch {
+      // no page for this person
+    }
+  }
+}
+await Promise.all(Array.from({ length: 4 }, personWorker))
+if (personPages.length) {
+  const sm = readFileSync('dist/sitemap.xml', 'utf8')
+  writeFileSync('dist/sitemap.xml', sm.replace('</urlset>', `${personPages.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>`))
+}
+console.log(`static-pages: ${personPages.length} person pages written`)
+
 // Fallback for any address that has no page of its own (a person page, a title that is not in the sitemap). If the host serves 404.html for
 // a missing address, the app opens and shows the right page for a visitor; search engines still get a 404 and a noindex.
 writeFileSync('dist/404.html', base.replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="robots" content="noindex" />'))
