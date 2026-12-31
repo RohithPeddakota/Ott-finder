@@ -160,3 +160,7 @@ for (const path of new Set([...listed, '/browse', '/coming-soon', '/library', '/
   const t = details.get(path)
   writeFileSync(`dist/${route}/index.html`, t ? describe(page, t) : page)
 }
+
+// Fallback for any address that has no page of its own (a person page, a title that is not in the sitemap). If the host serves 404.html for
+// a missing address, the app opens and shows the right page for a visitor; search engines still get a 404 and a noindex.
+writeFileSync('dist/404.html', base.replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="robots" content="noindex" />'))
