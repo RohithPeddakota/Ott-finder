@@ -1,0 +1,6 @@
+{
+  "name": "ott-finder",
+  // An address with no page of its own (a person page that was not prerendered) opens the app instead of "Not Found".
+  // Settings left out here (install, build, output) keep the values stored on the app.
+  "spa_fallback": "/index.html"
+}
