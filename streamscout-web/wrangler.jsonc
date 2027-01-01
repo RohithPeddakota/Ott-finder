@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ott-finder",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // An address with no page of its own (a person page that was not prerendered) gets dist/404.html.
+    // That file is the app shell, so the app opens and shows the right page; the status stays 404 for search engines.
+    "not_found_handling": "404-page"
+  }
+}
