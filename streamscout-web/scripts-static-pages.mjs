@@ -71,6 +71,12 @@ const listed = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>\s*([
 // If the API is slow or down, those pages keep the plain app shell and the deploy still succeeds.
 const API = process.env.SEO_API_BASE || readFileSync('src/config.ts', 'utf8').match(/API_BASE = '([^']+)'/)?.[1]
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+// Structured data (schema.org) and a share image for each page, written from the same real API data. Nothing is invented: a field that the API
+// did not return is left out, and no rating is added.
+const ldJson = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
+const httpsUrl = (u) => (typeof u === 'string' && /^https:\/\//.test(u) ? u : null)
+const withExtras = (html, ld, image) =>
+  html.replace('</head>', () => `${image ? `<meta property="og:image" content="${esc(image)}" />\n` : ''}${ld ? `${ldJson(ld)}\n` : ''}</head>`)
 const details = new Map()
 const queue = listed.filter((p) => /^\/title\/(movie|tv)\/\d+$/.test(p))
 const total = queue.length
@@ -101,6 +107,17 @@ function describe(page, t) {
     .replace(/<meta property="og:title" content="[^"]*" \/>/, () => `<meta property="og:title" content="${title}" />`)
     .replace(/<meta property="og:description" content="[^"]*" \/>/, () => `<meta property="og:description" content="${description}" />`)
     .replace('<div id="root"></div>', () => `<div id="root"><h1>${esc(name)}</h1><p>${esc(t.overview || '')}</p></div>`)
+}
+function titleExtras(page, path, t) {
+  const image = httpsUrl(t.poster)
+  const ld = { '@context': 'https://schema.org', '@type': t.media_type === 'tv' ? 'TVSeries' : 'Movie', name: t.title, url: `${SITE}${path}` }
+  if (t.overview) ld.description = t.overview
+  if (image) ld.image = image
+  if (t.release_date) ld.datePublished = t.release_date
+  if (t.genres && t.genres.length) ld.genre = t.genres.map((g) => g.name).filter(Boolean)
+  const dirs = (t.directors || []).filter((d) => d && d.name).map((d) => ({ '@type': 'Person', name: d.name }))
+  if (t.media_type !== 'tv' && dirs.length) ld.director = dirs
+  return withExtras(page, ld, image)
 }
 // Language and genre list pages (src/lib/collections.ts has the same two lists). Each one gets the real titles from the API written into
 // its HTML, so a search engine reads the list without running the app. If the API is down, the page keeps the plain app shell.
@@ -158,7 +175,7 @@ for (const path of new Set([...listed, '/browse', '/coming-soon', '/library', '/
       .replace('<link rel="canonical" href="https://www.streamscout.app/" />', `<link rel="canonical" href="${url}" />`)
       .replace('<meta property="og:url" content="https://www.streamscout.app/" />', `<meta property="og:url" content="${url}" />`)
   const t = details.get(path)
-  writeFileSync(`dist/${route}/index.html`, t ? describe(page, t) : page)
+  writeFileSync(`dist/${route}/index.html`, t ? titleExtras(describe(page, t), path, t) : page)
 }
 
 // Person pages: popular people plus the top billed cast of the titles above get their own page, with a real name, biography and film list in the HTML.
@@ -189,16 +206,23 @@ async function personWorker() {
       const summary = `${p.name}${p.known_for_department ? `, ${p.known_for_department}` : ''}: movies and web series, and where to watch them on OTT. ${bio}`
       const description = esc(summary.length > 160 ? `${summary.slice(0, 157).trimEnd()}...` : summary.trim())
       mkdirSync(`dist/person/${id}`, { recursive: true })
+      const pImage = httpsUrl(p.profile)
+      const pLd = { '@context': 'https://schema.org', '@type': 'Person', name: p.name, url }
+      if (bio) pLd.description = bio.slice(0, 300)
+      if (pImage) pLd.image = pImage
+      if (p.birthday) pLd.birthDate = p.birthday
+      if (p.deathday) pLd.deathDate = p.deathday
+      if (p.known_for_department) pLd.jobTitle = p.known_for_department
       writeFileSync(
         `dist/person/${id}/index.html`,
-        base
+        withExtras(base
           .replace('<link rel="canonical" href="https://www.streamscout.app/" />', `<link rel="canonical" href="${url}" />`)
           .replace('<meta property="og:url" content="https://www.streamscout.app/" />', `<meta property="og:url" content="${url}" />`)
           .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
           .replace(/<meta name="description" content="[^"]*" \/>/, () => `<meta name="description" content="${description}" />`)
           .replace(/<meta property="og:title" content="[^"]*" \/>/, () => `<meta property="og:title" content="${title}" />`)
           .replace(/<meta property="og:description" content="[^"]*" \/>/, () => `<meta property="og:description" content="${description}" />`)
-          .replace('<div id="root"></div>', () => `<div id="root"><h1>${esc(p.name)}</h1>${bio ? `<p>${esc(bio.slice(0, 600))}</p>` : ''}${rows ? `<ul>${rows}</ul>` : ''}</div>`),
+          .replace('<div id="root"></div>', () => `<div id="root"><h1>${esc(p.name)}</h1>${bio ? `<p>${esc(bio.slice(0, 600))}</p>` : ''}${rows ? `<ul>${rows}</ul>` : ''}</div>`), pLd, pImage),
       )
       personPages.push(url)
     } catch {
