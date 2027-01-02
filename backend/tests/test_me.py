@@ -327,3 +327,37 @@ def test_alert_job_emails_only_people_who_opted_in(env, monkeypatch):
 
     out = asyncio.run(go())
     assert out["emailed"] == 1 and sent == [("in@x.com", "Salaar", ["Netflix"], "/title/movie/5")]
+
+
+def test_title_that_already_streams_when_followed_gets_no_alert_but_a_later_arrival_does(env):
+    import asyncio
+
+    from app import alerts
+    from app.config import Settings
+    from app.jobs import StoreJobs
+
+    st = env.store
+    st.alert_add("a@x.com", "movie", 1, "IN", "Already on OTT", None, 2024)
+    st.alert_add("a@x.com", "movie", 2, "IN", "Coming soon", None, 2026)
+    on = {1: ["Netflix"], 2: []}
+
+    class Titles:
+        async def streaming_platforms(self, media_type, tmdb_id, region):
+            return on[tmdb_id]
+
+        async def release_date(self, *a):
+            return None
+
+    async def run():
+        async with httpx.AsyncClient() as http:
+            return await alerts.run_alert_check(Settings(), http, Titles(), jobs=StoreJobs(st))
+
+    first = asyncio.run(run())
+    assert first["announced"] == 0
+    rows = {r["tmdb_id"]: r for r in st.alerts_list("a@x.com")}
+    assert rows[1].get("already_streaming") is True and rows[1].get("notified_at")
+    assert rows[2].get("seen_at") and not rows[2].get("notified_at")
+    on[2] = ["Hotstar"]  # it reaches a platform after the person followed it
+    second = asyncio.run(run())
+    assert second["announced"] == 1
+    assert {r["tmdb_id"]: bool(r.get("notified_at")) for r in st.alerts_list("a@x.com")} == {1: True, 2: True}

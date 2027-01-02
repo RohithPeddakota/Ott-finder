@@ -66,6 +66,20 @@ class StoreJobs:
                 out.append({"endpoint": d["endpoint"], "p256dh": d["p256dh"], "auth": d["auth"], "title": a["title"], "poster": a.get("poster")})
         return out
 
+    def alerts_baseline(self, p_media_type: str, p_tmdb_id: int, p_region: str, p_has_platforms: bool) -> int:
+        """First look at a newly followed title. If it already streams, the person knew that when they added it, so the reminder is closed
+        without a notice. If it does not stream yet, it is marked as seen and the alert fires when a platform lists it later."""
+        now, n = now_iso(), 0
+        for a in self._group_rows(p_media_type, p_tmdb_id, p_region):
+            if a.get("seen_at"):
+                continue
+            if p_has_platforms:
+                self.s.alert_update(a["uid"], a["sk"], seen_at=now, notified_at=now, already_streaming=True)
+                n += 1
+            else:
+                self.s.alert_update(a["uid"], a["sk"], seen_at=now)
+        return n
+
     def alerts_deliver(self, p_media_type: str, p_tmdb_id: int, p_region: str, p_platforms: list[str]) -> int:
         if not p_platforms:
             return 0

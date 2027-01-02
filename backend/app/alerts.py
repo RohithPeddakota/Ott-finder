@@ -1,7 +1,7 @@
 """Hourly alert job. Everything it tells people comes from TMDB data and the user's own saved reminders. Nothing is guessed.
 
 Stages, each isolated so one failure cannot stop the others:
-1. Followed titles: "Now streaming on ..." when a platform lists the title; otherwise one notice the day before the release date
+1. Followed titles: "Now streaming on ..." when a platform lists the title after the person followed it (a title that already streams at the first check is closed silently); otherwise one notice the day before the release date
    and one on the release day (these state only the date, never a platform).
 2. A nudge two days after "Now streaming", unless the person already opened or saved the title.
 3. From 9:00 IST: a daily digest of titles that just reached a platform, and language alerts for the languages people picked.
@@ -85,11 +85,14 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
             try:
                 key = {"p_media_type": item["media_type"], "p_tmdb_id": int(item["tmdb_id"]), "p_region": item["region"]}
                 platforms = await titles.streaming_platforms(item["media_type"], int(item["tmdb_id"]), item["region"])
+                await rpc("alerts_baseline", {**key, "p_has_platforms": bool(platforms)})  # a title that already streams when first checked gets no "now streaming" alert
                 url = f"/title/{item['media_type']}/{item['tmdb_id']}"
                 if platforms:
                     targets = _rows(await rpc("push_targets", key)) if push_on else []  # read before the alert is marked as sent
                     mail = _rows(await rpc("email_targets", key)) if email_on else []  # read before the alert is marked as sent
-                    await rpc("alerts_deliver", {**key, "p_platforms": platforms})
+                    delivered = await rpc("alerts_deliver", {**key, "p_platforms": platforms})
+                    if not delivered:  # every follower was closed silently above
+                        return
                     summary["announced"] += 1
                     for m in mail:
                         if await asyncio.to_thread(emailer.send_alert, settings, m["uid"], m["title"], platforms, url):
