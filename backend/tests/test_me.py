@@ -242,3 +242,88 @@ def test_store_jobs_full_flow(env):
     # dead subscriptions are removed
     run("push_drop", p_endpoint="https://push.example/a")
     assert st.push_list(A) == []
+
+
+def test_email_alerts_opt_in_defaults_off_and_is_kept_by_older_app(env):
+    assert env.get("/api/me/prefs", headers=h("a")).json()["email_alerts"] is False
+    env.put("/api/me/prefs", json={"region": "IN", "email_alerts": True}, headers=h("a"))
+    assert env.get("/api/me/prefs", headers=h("a")).json()["email_alerts"] is True
+    env.put("/api/me/prefs", json={"region": "IN"}, headers=h("a"))  # a request without the field leaves the choice alone
+    assert env.get("/api/me/prefs", headers=h("a")).json()["email_alerts"] is True
+
+
+def test_unsubscribe_link_needs_a_valid_signature(env, monkeypatch):
+    from app import emailer
+    from app.config import get_settings
+
+    monkeypatch.setenv("EMAIL_SIGNING_SECRET", "s3cret")
+    get_settings.cache_clear()
+    env.app.state.services.settings.email_signing_secret = "s3cret"
+    env.put("/api/me/prefs", json={"region": "IN", "email_alerts": True}, headers=h("a"))
+    uid = "alice@example.com"
+    tok = emailer.make_token("s3cret", uid)
+    assert "Unsubscribe" in env.get(f"/api/unsubscribe?t={tok}").text  # opening the link changes nothing
+    assert env.store.prefs_get(uid)["email_alerts"] is True
+    assert env.post(f"/api/unsubscribe?t={tok}x").status_code == 200
+    assert env.store.prefs_get(uid)["email_alerts"] is True  # bad signature
+    assert "unsubscribed" in env.post(f"/api/unsubscribe?t={tok}").text
+    assert env.store.prefs_get(uid)["email_alerts"] is False
+
+
+def test_alert_email_is_off_by_default_and_has_unsubscribe_headers():
+    from app import emailer
+    from app.config import Settings
+
+    class Ses:
+        def __init__(self):
+            self.sent = []
+
+        def send_email(self, **kw):
+            self.sent.append(kw)
+
+    off, ses = Settings(), Ses()
+    assert emailer.send_alert(off, "a@x.com", "Salaar", ["Netflix"], "/title/movie/1", ses) is False and ses.sent == []
+    on = Settings(email_alerts_enabled=True, email_signing_secret="k")
+    assert emailer.send_alert(on, "a@x.com", "Salaar <b>", ["Netflix", "Hotstar"], "/title/movie/1", ses) is True
+    kw = ses.sent[0]
+    assert kw["Destination"] == {"ToAddresses": ["a@x.com"]} and kw["ConfigurationSetName"] == "streamscout-default"
+    hdr = {x["Name"]: x["Value"] for x in kw["Content"]["Simple"]["Headers"]}
+    assert hdr["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click" and "/api/unsubscribe?t=" in hdr["List-Unsubscribe"]
+    assert "&lt;b&gt;" in kw["Content"]["Simple"]["Body"]["Html"]["Data"]
+
+
+def test_alert_job_emails_only_people_who_opted_in(env, monkeypatch):
+    import asyncio
+
+    from app import alerts, emailer
+    from app.config import Settings
+    from app.jobs import StoreJobs
+
+    st = env.store
+    sent = []
+    monkeypatch.setattr(emailer, "send_alert", lambda s, to, title, plats, path, client=None: sent.append((to, title, plats, path)) or True)
+    rows = [{"uid": "in@x.com", "title": "Salaar"}, {"uid": "out@x.com", "title": "Salaar"}]
+    st.prefs_put("in@x.com", "IN", True, True, True, [], True)
+
+    class Jobs(StoreJobs):
+        def _group_rows(self, media_type, tmdb_id, region):
+            return [{"uid": r["uid"], "title": r["title"], "sk": "movie#5", "media_type": "movie", "tmdb_id": 5} for r in rows]
+
+        def alerts_due(self):
+            return [{"media_type": "movie", "tmdb_id": 5, "region": "IN", "released": False, "reminded": False}]
+
+        def alerts_deliver(self, **kw):
+            return 2
+
+    class Titles:
+        async def streaming_platforms(self, *a):
+            return ["Netflix"]
+
+    s = Settings(email_alerts_enabled=True, email_signing_secret="k")
+
+    async def go():
+        async with httpx.AsyncClient() as http:
+            return await alerts.run_alert_check(s, http, Titles(), jobs=Jobs(st))
+
+    out = asyncio.run(go())
+    assert out["emailed"] == 1 and sent == [("in@x.com", "Salaar", ["Netflix"], "/title/movie/5")]

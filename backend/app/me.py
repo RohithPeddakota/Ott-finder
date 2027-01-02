@@ -8,8 +8,10 @@ from typing import Annotated, Any, Literal
 import httpx
 import jwt
 from fastapi import APIRouter, Depends, FastAPI, Path, Query, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, field_validator
 
+from . import emailer
 from .auth import User, user_from_claims
 from .errors import ApiError
 from .push import send_push
@@ -68,6 +70,7 @@ class PrefsBody(BaseModel):
     digest: bool = True
     day_before: bool = True
     after_release: bool = True
+    email_alerts: bool | None = None  # opt-in; None leaves the saved choice unchanged
     languages: list[str] = Field(default_factory=list, max_length=12)
 
 
@@ -224,7 +227,7 @@ def register(app: FastAPI) -> None:
 
     @r.put("/me/prefs")
     def prefs_put(body: PrefsBody, me: Me, st: St) -> dict[str, bool]:
-        st.prefs_put(me.uid, body.region, body.digest, body.day_before, body.after_release, body.languages)
+        st.prefs_put(me.uid, body.region, body.digest, body.day_before, body.after_release, body.languages, body.email_alerts)
         return {"ok": True}
 
     @r.get("/me/taste")
@@ -257,5 +260,29 @@ def register(app: FastAPI) -> None:
             for u in found:  # the e-mail login and any Google login for the same address
                 cog.admin_delete_user(UserPoolId=s.cognito_pool_id, Username=u["Username"])
         return {"ok": True}
+
+    # ---- unsubscribe from alert emails: no sign-in, the signed link in the email is the proof ----
+    def _page(text: str, button: str | None = None, token: str = "") -> HTMLResponse:
+        form = f'<form method="post" action="/api/unsubscribe?t={token}"><button type="submit">{button}</button></form>' if button else ""
+        doc = (
+            '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+            f'<title>StreamScout emails</title><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">StreamScout</h1><p>{text}</p>{form}</body>'
+        )
+        return HTMLResponse(doc, headers={"cache-control": "no-store"})
+
+    @app.get("/api/unsubscribe", response_class=HTMLResponse)
+    def unsubscribe_page(request: Request, t: str = Query("", max_length=400)) -> HTMLResponse:
+        secret = request.app.state.services.settings.email_signing_secret
+        if not emailer.read_token(secret, t):
+            return _page("This unsubscribe link is not valid. Open StreamScout, then Profile, and turn off Email me alerts.")
+        return _page("Stop alert emails from StreamScout?", "Unsubscribe", t)
+
+    @app.post("/api/unsubscribe", response_class=HTMLResponse)
+    def unsubscribe(request: Request, t: str = Query("", max_length=400)) -> HTMLResponse:
+        uid = emailer.read_token(request.app.state.services.settings.email_signing_secret, t)
+        if not uid:
+            return _page("This unsubscribe link is not valid. Open StreamScout, then Profile, and turn off Email me alerts.")
+        request.app.state.store.prefs_set_email_alerts(uid, False)
+        return _page("You are unsubscribed. StreamScout will not send you alert emails.")
 
     app.include_router(r)

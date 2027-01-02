@@ -205,17 +205,20 @@ class Store:
         r = clean(self.t["prefs"].get_item(Key={"uid": uid}).get("Item") or {})
         return {
             "region": r.get("region", "IN"), "digest": r.get("digest", True), "day_before": r.get("day_before", True),
-            "after_release": r.get("after_release", True), "languages": [x for x in r.get("languages", []) if x in LANGS],
+            "after_release": r.get("after_release", True), "email_alerts": bool(r.get("email_alerts", False)), "languages": [x for x in r.get("languages", []) if x in LANGS],
             "last_digest_on": r.get("last_digest_on"),
         }
 
-    def prefs_put(self, uid: str, region: str, digest: bool, day_before: bool, after_release: bool, languages: list[str]) -> None:
-        self.t["prefs"].update_item(
-            Key={"uid": uid},
-            UpdateExpression="SET #r = :r, digest = :d, day_before = :b, after_release = :a, languages = :l, updated_at = :u",
-            ExpressionAttributeNames={"#r": "region"},
-            ExpressionAttributeValues={":r": region.upper(), ":d": digest, ":b": day_before, ":a": after_release, ":l": [x for x in languages if x in LANGS], ":u": now_iso()},
-        )
+    def prefs_put(self, uid: str, region: str, digest: bool, day_before: bool, after_release: bool, languages: list[str], email_alerts: bool | None = None) -> None:
+        expr = "SET #r = :r, digest = :d, day_before = :b, after_release = :a, languages = :l, updated_at = :u"
+        values: dict[str, Any] = {":r": region.upper(), ":d": digest, ":b": day_before, ":a": after_release, ":l": [x for x in languages if x in LANGS], ":u": now_iso()}
+        if email_alerts is not None:  # an older app version that does not send the field leaves the choice as it was
+            expr += ", email_alerts = :e"
+            values[":e"] = email_alerts
+        self.t["prefs"].update_item(Key={"uid": uid}, UpdateExpression=expr, ExpressionAttributeNames={"#r": "region"}, ExpressionAttributeValues=values)
+
+    def prefs_set_email_alerts(self, uid: str, on: bool) -> None:
+        self.t["prefs"].update_item(Key={"uid": uid}, UpdateExpression="SET email_alerts = :e, updated_at = :u", ExpressionAttributeValues={":e": on, ":u": now_iso()})
 
     def prefs_mark_digest(self, uid: str, day: str) -> None:
         self.t["prefs"].update_item(Key={"uid": uid}, UpdateExpression="SET last_digest_on = :d", ExpressionAttributeValues={":d": day})

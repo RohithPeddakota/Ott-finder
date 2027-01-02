@@ -20,6 +20,7 @@ import httpx
 from .catalog import CatalogService
 from .clients import MotnClient, OMDbClient, TMDBClient, WatchmodeClient
 from .config import Settings, get_settings
+from . import emailer
 from .constants import HOME_LANGUAGES, LANGUAGE_NAMES
 from .jobs import StoreJobs
 from .push import send_push
@@ -51,8 +52,9 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
     async def rpc(name: str, body: dict[str, Any]) -> Any:
         return await jobs.call(name, body)
 
-    summary: dict[str, Any] = {"checked": 0, "announced": 0, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "errors": 0}
+    summary: dict[str, Any] = {"checked": 0, "announced": 0, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "emailed": 0, "errors": 0}
     push_on = bool(settings.vapid_private_key)
+    email_on = emailer.enabled(settings)
     sent_to: Counter[str] = Counter()
 
     async def push(targets: list[dict[str, Any]], title: str | None, body: str, url: str, icon: str | None = None) -> None:
@@ -86,8 +88,12 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
                 url = f"/title/{item['media_type']}/{item['tmdb_id']}"
                 if platforms:
                     targets = _rows(await rpc("push_targets", key)) if push_on else []  # read before the alert is marked as sent
+                    mail = _rows(await rpc("email_targets", key)) if email_on else []  # read before the alert is marked as sent
                     await rpc("alerts_deliver", {**key, "p_platforms": platforms})
                     summary["announced"] += 1
+                    for m in mail:
+                        if await asyncio.to_thread(emailer.send_alert, settings, m["uid"], m["title"], platforms, url):
+                            summary["emailed"] += 1
                     await push(targets, None, "Now streaming on " + ", ".join(platforms[:4]), url)
                     return
                 day = await titles.release_date(item["media_type"], int(item["tmdb_id"]), item["region"])

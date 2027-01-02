@@ -265,7 +265,7 @@ def test_alert_check_only_announces_real_platforms():
         async with httpx.AsyncClient(transport=httpx.MockTransport(supa)) as http:
             return await run_alert_check(s, http, Titles(), jobs=_Jobs(supa))  # type: ignore[arg-type]
     out = asyncio.run(go())
-    assert out == {"checked": 2, "announced": 1, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "errors": 0}
+    assert out == {"checked": 2, "announced": 1, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "emailed": 0, "errors": 0}
     delivered = [b for n, b in calls if n == "alerts_deliver"]
     assert len(delivered) == 1 and delivered[0]["p_tmdb_id"] == 550 and delivered[0]["p_platforms"] == ["Netflix"]
     assert all(b["p_token"] == "tok" for _, b in calls)

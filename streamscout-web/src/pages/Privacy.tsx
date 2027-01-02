@@ -32,7 +32,7 @@ export default function Privacy() {
           <h2>What we collect and why</h2>
           <ul>
             <li>
-              <b>Your account.</b> When you sign in with Google or an email address, we receive your email address and, from Google, the name and profile picture you share. We use them to sign you in and to show your name and picture on your profile. Sign-in is handled by Amazon Web Services (Amazon Cognito).
+              <b>Your account.</b> When you sign in with Google or an email address, we receive your email address and, from Google, the name and profile picture you share. We use them to sign you in and to show your name and picture on your profile. Sign-in is handled by Amazon Web Services (Amazon Cognito). If you switch on Email me alerts in your profile settings, we also use your email address to send you those alerts. They are off until you switch them on, every email has an unsubscribe link, and you can switch them off again at any time. The emails are sent through Amazon Simple Email Service (Amazon SES).
             </li>
             <li>
               <b>Your lists and ratings.</b> The titles on your watchlist, favourites and recently viewed list, and the ratings you give. We keep them so they are there when you come back.
@@ -61,7 +61,7 @@ export default function Privacy() {
         <section>
           <h2>Google sign-in</h2>
           <p>
-            If you use Sign in with Google, we receive only your basic profile: your name, email address and profile picture. We use them to create and run your StreamScout account and for nothing else. We do not read your Gmail, Drive, contacts or any other Google data. We do not sell or share Google user data, we do not use it for advertising, and no person at StreamScout reads it except to fix a problem you ask us to look at. StreamScout&apos;s use of information received from Google follows the{' '}
+            If you use Sign in with Google, we receive only your basic profile: your name, email address and profile picture. We use them to create and run your StreamScout account and, only if you switch on Email me alerts, to send you those emails. We use them for nothing else. We do not read your Gmail, Drive, contacts or any other Google data. We do not sell or share Google user data, we do not use it for advertising, and no person at StreamScout reads it except to fix a problem you ask us to look at. StreamScout&apos;s use of information received from Google follows the{' '}
             <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent hover:underline">
               Google API Services User Data Policy
             </a>
@@ -111,7 +111,7 @@ export default function Privacy() {
           <h2>Services that handle data for us</h2>
           <ul>
             <li>
-              <b>Amazon Web Services</b> stores accounts (Amazon Cognito) and saved data (Amazon DynamoDB), and runs StreamScout&apos;s server. They are in Mumbai, India.
+              <b>Amazon Web Services</b> stores accounts (Amazon Cognito) and saved data (Amazon DynamoDB), runs StreamScout&apos;s server, and sends alert emails you have switched on (Amazon SES). They are in Mumbai, India.
             </li>
             <li>
               <b>Amazon Web Services</b> hosts the website and the server that answers its requests, in India (Mumbai).

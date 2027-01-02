@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     cognito_pool_id: str = ""
     cognito_client_id: str = ""
     default_region: str = "IN"
+    email_alerts_enabled: bool = False  # alert emails go out only when this is true (and the signing secret is set); off until SES production access
+    email_from: str = "StreamScout <alerts@streamscout.app>"
+    email_reply_to: str = ""
+    email_config_set: str = "streamscout-default"  # SES configuration set: bounce and complaint events go to CloudWatch
+    email_signing_secret: str = ""  # Lambda environment only; signs the unsubscribe links
+    api_public_url: str = "https://tgxsyjqnpad6pvbj3gbdsfa3ke0whbbk.lambda-url.ap-south-1.on.aws"  # where the unsubscribe link points
+    site_url: str = "https://www.streamscout.app"
     cors_origins: str = "http://localhost:5173,https://ott-finder.embarko.app"
     cors_origin_regex: str | None = None  # e.g. Amplify preview hosts, whose address changes on every build
 

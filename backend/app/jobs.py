@@ -27,6 +27,14 @@ class StoreJobs:
     def _devices(self, uid: str) -> list[dict[str, Any]]:
         return self.s.push_list(uid)
 
+    def email_targets(self, p_media_type: str, p_tmdb_id: int, p_region: str) -> list[dict[str, Any]]:
+        """People who followed this title and opted in to alert emails. The uid is their verified email address."""
+        out = []
+        for a in self._group_rows(p_media_type, p_tmdb_id, p_region):
+            if "@" in a["uid"] and self.s.prefs_get(a["uid"])["email_alerts"]:
+                out.append({"uid": a["uid"], "title": a["title"]})
+        return out
+
     # ---- stage 1 ----
     def alerts_due(self) -> list[dict[str, Any]]:
         groups: dict[tuple[str, int, str], list[dict[str, Any]]] = defaultdict(list)
