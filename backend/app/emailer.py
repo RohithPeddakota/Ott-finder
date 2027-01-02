@@ -60,21 +60,27 @@ def build(settings: Settings, uid: str, title: str, platforms: list[str], path: 
     return {"subject": subject, "text": text, "html": body, "unsub": unsub}
 
 
-def build_digest(settings: Settings, uid: str, items: list[dict[str, Any]]) -> dict[str, Any]:
-    """items: title, platforms (names), path. Only real titles that reached a platform recently; nothing is guessed."""
+def build_digest(settings: Settings, uid: str, items: list[dict[str, Any]], picks: list[dict[str, Any]] | None = None, picks_title: str = "Picks for you") -> dict[str, Any]:
+    """items: new on OTT (title, platforms, path). picks: suggestions from TMDB for the person's saved titles (title, path); they make no claim about platforms."""
     site = settings.site_url.rstrip("/")
     unsub = unsubscribe_url(settings, uid)
-    names = ", ".join(i["title"] for i in items[:2])
-    subject = f"New on OTT today: {names}" + (" and more" if len(items) > 2 else "")
-    lines = [f'{i["title"]} - {", ".join(i["platforms"][:3])}: {site}{i["path"]}' for i in items]
-    text = "New on OTT in India today:\n\n" + "\n".join(lines) + f"\n\nYou get this because you turned on email alerts. Unsubscribe: {unsub}\n\nStreamScout"
-    rows = "".join(
-        f'<li><a href="{html.escape(site + i["path"])}">{html.escape(i["title"])}</a> - {html.escape(", ".join(i["platforms"][:3]))}</li>' for i in items
-    )
-    body = (
-        f"<p>New on OTT in India today:</p><ul>{rows}</ul>"
-        f'<p style="color:#666;font-size:12px">You get this because you turned on email alerts. <a href="{html.escape(unsub)}">Unsubscribe</a></p>'
-    )
+    picks = picks or []
+    if items:
+        names = ", ".join(i["title"] for i in items[:2])
+        subject = f"New on OTT today: {names}" + (" and more" if len(items) > 2 else "")
+    else:
+        subject = f"{picks_title} on StreamScout"
+    text_parts, html_parts = [], []
+    if items:
+        text_parts.append("New on OTT in India today:\n" + "\n".join(f'{i["title"]} - {", ".join(i["platforms"][:3])}: {site}{i["path"]}' for i in items))
+        rows = "".join(f'<li><a href="{html.escape(site + i["path"])}">{html.escape(i["title"])}</a> - {html.escape(", ".join(i["platforms"][:3]))}</li>' for i in items)
+        html_parts.append(f"<p>New on OTT in India today:</p><ul>{rows}</ul>")
+    if picks:
+        text_parts.append(f"{picks_title} (open a title to see where it streams):\n" + "\n".join(f'{i["title"]}: {site}{i["path"]}' for i in picks))
+        rows = "".join(f'<li><a href="{html.escape(site + i["path"])}">{html.escape(i["title"])}</a></li>' for i in picks)
+        html_parts.append(f"<p>{html.escape(picks_title)} (open a title to see where it streams):</p><ul>{rows}</ul>")
+    text = "\n\n".join(text_parts) + f"\n\nYou get this because you turned on email alerts. Unsubscribe: {unsub}\n\nStreamScout"
+    body = "".join(html_parts) + f'<p style="color:#666;font-size:12px">You get this because you turned on email alerts. <a href="{html.escape(unsub)}">Unsubscribe</a></p>'
     return {"subject": subject, "text": text, "html": body, "unsub": unsub}
 
 
@@ -107,10 +113,10 @@ def _send(settings: Settings, to: str, m: dict[str, Any], client: Any = None) ->
         return False
 
 
-def send_digest(settings: Settings, to: str, items: list[dict[str, Any]], client: Any = None) -> bool:
-    if not enabled(settings) or not items:
+def send_digest(settings: Settings, to: str, items: list[dict[str, Any]], client: Any = None, picks: list[dict[str, Any]] | None = None, picks_title: str = "Picks for you") -> bool:
+    if not enabled(settings) or not (items or picks):
         return False
-    return _send(settings, to, build_digest(settings, to, items), client)
+    return _send(settings, to, build_digest(settings, to, items, picks, picks_title), client)
 
 
 def send_alert(settings: Settings, to: str, title: str, platforms: list[str], path: str, client: Any = None) -> bool:

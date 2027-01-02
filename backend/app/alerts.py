@@ -32,6 +32,7 @@ log = logging.getLogger("alerts")
 IST = timezone(timedelta(hours=5, minutes=30))
 DIGEST_FROM_HOUR = 0  # IST: digest and language alerts start from midnight
 MAX_PUSH_PER_DEVICE = 5  # per run; the in-app bell still gets every notification
+SUGGEST_EVERY_DAYS = 3  # a suggestion-only email (nothing new on OTT for the person) at most this often
 FRESH_DAYS = 3  # "new on OTT" means it reached a platform in the last few days
 
 
@@ -179,8 +180,11 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
             summary["errors"] += 1
 
         # One email a day at most, for people who switched on alert emails: new titles on OTT (if their daily switch is on) and the languages they picked.
-        if email_on and fresh:
+        # With nothing new for them, a suggestion email goes out at most every third day: TMDB recommendations for the titles they saved, or this week's
+        # trending titles if they saved none. Suggestions never claim a platform.
+        if email_on:
             try:
+                catalog = getattr(titles, "catalog", None)
                 for u in _rows(await rpc("email_digest_users", {"p_region": region, "p_day": today.isoformat()}))[:500]:
                     wanted = [c for c in u.get("languages", []) if c in HOME_LANGUAGES]
                     picks = (fresh[:4] if u.get("digest") else []) + [i for i in fresh if i.original_language in wanted][:3]
@@ -191,7 +195,18 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
                             continue
                         seen_ids.add((i.media_type, i.id))
                         items.append({"title": i.title, "platforms": [p.name for p in i.platforms], "path": f"/title/{i.media_type}/{i.id}"})
-                    if items and await asyncio.to_thread(emailer.send_digest, settings, u["uid"], items[:6]):
+                    suggestions: list[dict[str, Any]] = []
+                    label = "Picks for you"
+                    last = u.get("last_email_on")
+                    due = not last or last <= (today - timedelta(days=SUGGEST_EVERY_DAYS)).isoformat()
+                    if not items and u.get("digest") and due and catalog is not None:
+                        info = await rpc("email_seeds", {"p_uid": u["uid"]})
+                        seeds = [(m, int(t)) for m, t in info.get("seeds", [])]
+                        exclude = {(m, int(t)) for m, t in info.get("exclude", [])}
+                        label = "Picks for you, based on titles you saved" if seeds else "Trending this week"
+                        recs = await catalog.recommendations(seeds, exclude)
+                        suggestions = [{"title": c.title, "path": f"/title/{c.media_type}/{c.id}"} for c in recs[:5]]
+                    if (items or suggestions) and await asyncio.to_thread(emailer.send_digest, settings, u["uid"], items[:6], None, suggestions, label):
                         await rpc("email_digest_done", {"p_uid": u["uid"], "p_day": today.isoformat()})
                         summary["digest_emails"] += 1
             except Exception:

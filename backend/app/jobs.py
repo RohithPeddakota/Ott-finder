@@ -136,8 +136,19 @@ class StoreJobs:
                 continue
             p = self.s.prefs_get(uid)
             if p["email_alerts"] and p["region"] == p_region and (p["digest"] or p["languages"]) and (not p["last_email_on"] or p["last_email_on"] < p_day):
-                out.append({"uid": uid, "digest": p["digest"], "languages": p["languages"]})
+                out.append({"uid": uid, "digest": p["digest"], "languages": p["languages"], "last_email_on": p["last_email_on"]})
         return out
+
+    def email_seeds(self, p_uid: str) -> dict[str, Any]:
+        """Titles the person saved, for "picks for you": up to three seeds (favourites first) and everything they saved, to leave out."""
+        rows = self.s.library_list(p_uid)
+        key = lambda r: (r["media_type"], int(r["tmdb_id"]))
+        order = {"favourite": 0, "watchlist": 1, "recent": 2}
+        seeds = []
+        for r in sorted(rows, key=lambda r: order.get(r.get("kind"), 3)):
+            if key(r) not in seeds:
+                seeds.append(key(r))
+        return {"seeds": [list(k) for k in seeds[:3]], "exclude": [list(key(r)) for r in rows]}
 
     def email_digest_done(self, p_uid: str, p_day: str) -> int:
         self.s.prefs_mark_email(p_uid, p_day)

@@ -380,7 +380,7 @@ def test_daily_email_goes_once_to_opted_in_people_with_real_fresh_titles(env, mo
     mk = lambda id, title, lang, pop: ScheduleItem(id=id, media_type="movie", title=title, poster="https://image.tmdb.org/t/p/w342/p.jpg", release_date=day, original_language=lang, popularity=pop, platforms=[Provider(id=1, name="Netflix")], release_on=day)
     sched = ScheduleResponse(region="IN", recent=[mk(1, "Big", "en", 9), mk(2, "Telugu One", "te", 1)])
     sent = []
-    monkeypatch.setattr(emailer, "send_digest", lambda s, to, items, client=None: sent.append((to, [i["title"] for i in items])) or True)
+    monkeypatch.setattr(emailer, "send_digest", lambda s, to, items, client=None, picks=None, picks_title="": sent.append((to, [i["title"] for i in items])) or True)
 
     class Catalog:
         async def schedule(self, region):
@@ -403,3 +403,51 @@ def test_daily_email_goes_once_to_opted_in_people_with_real_fresh_titles(env, mo
     assert sent == [("in@x.com", ["Big", "Telugu One"])] and first["digest_emails"] == 1
     asyncio.run(go())
     assert len(sent) == 1  # a second hourly run the same day sends nothing more
+
+
+def test_suggestion_email_when_nothing_new_and_not_more_often_than_every_third_day(env, monkeypatch):
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+
+    from app import alerts, emailer
+    from app.config import Settings
+    from app.jobs import StoreJobs
+    from app.schemas import ScheduleResponse, TitleCard
+
+    st = env.store
+    st.prefs_put("in@x.com", "IN", True, True, True, [], True)
+    st.library_put("in@x.com", [{"kind": "favourite", "media_type": "movie", "tmdb_id": 7, "title": "Loved", "poster": None, "year": 2020, "at": "2026-01-01T00:00:00Z"}])
+    sent = []
+    monkeypatch.setattr(emailer, "send_digest", lambda s, to, items, client=None, picks=None, picks_title="": sent.append((to, [i["title"] for i in items], [p["title"] for p in (picks or [])], picks_title)) or True)
+    asked = []
+
+    class Catalog:
+        async def schedule(self, region):
+            return ScheduleResponse(region="IN", recent=[])  # nothing new on OTT
+
+        async def recommendations(self, seeds, exclude):
+            asked.append((seeds, exclude))
+            return [TitleCard(id=9, media_type="movie", title="Suggested")]
+
+    class Titles:
+        catalog = Catalog()
+
+    s = Settings(email_alerts_enabled=True, email_signing_secret="k")
+    ist = timezone(timedelta(hours=5, minutes=30))
+
+    def run(now):
+        async def go():
+            async with httpx.AsyncClient() as http:
+                return await alerts.run_alert_check(s, http, Titles(), jobs=StoreJobs(st), now=now)
+
+        return asyncio.run(go())
+
+    day0 = datetime(2027, 1, 2, 10, 0, tzinfo=ist)
+    run(day0)
+    assert sent == [("in@x.com", [], ["Suggested"], "Picks for you, based on titles you saved")]
+    assert asked == [([("movie", 7)], {("movie", 7)})]  # seeded by what they saved, and leaves those out
+    run(day0 + timedelta(days=1))
+    run(day0 + timedelta(days=2))
+    assert len(sent) == 1  # not again within three days
+    run(day0 + timedelta(days=3))
+    assert len(sent) == 2

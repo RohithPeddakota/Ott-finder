@@ -32,7 +32,7 @@ const TOGGLES: Array<{ key: 'digest' | 'day_before' | 'after_release' | 'email_a
 { key: 'digest', title: 'New on OTT, daily', text: 'One notification each morning with titles that just reached a streaming platform.' },
 { key: 'day_before', title: 'A day before release', text: 'A reminder the day before a title on your watchlist is released.' },
 { key: 'after_release', title: 'After it is streaming', text: 'A nudge a couple of days after a title you follow starts streaming.' },
-{ key: 'email_alerts', title: 'Email me alerts', text: 'Emails to your sign-in address: one when a title on your watchlist starts streaming in India, and at most one a day with new OTT titles and the languages you picked (if those are on). Every email has an unsubscribe link.' },
+{ key: 'email_alerts', title: 'Email me alerts', text: 'Emails to your sign-in address: one when a title on your watchlist starts streaming in India, and at most one a day with new OTT titles and the languages you picked. When nothing is new, we send title suggestions instead, at most every third day (if New on OTT, daily is on). Every email has an unsubscribe link.' },
 ]
 
 export function AlertPrefs() {
