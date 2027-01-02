@@ -32,7 +32,7 @@ class StoreJobs:
         out = []
         for a in self._group_rows(p_media_type, p_tmdb_id, p_region):
             if "@" in a["uid"] and self.s.prefs_get(a["uid"])["email_alerts"]:
-                out.append({"uid": a["uid"], "title": a["title"]})
+                out.append({"uid": a["uid"], "title": a["title"], "poster": a.get("poster")})
         return out
 
     # ---- stage 1 ----

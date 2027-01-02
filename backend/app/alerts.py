@@ -96,7 +96,7 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
                         return
                     summary["announced"] += 1
                     for m in mail:
-                        if await asyncio.to_thread(emailer.send_alert, settings, m["uid"], m["title"], platforms, url):
+                        if await asyncio.to_thread(emailer.send_alert, settings, m["uid"], m["title"], platforms, url, None, m.get("poster")):
                             summary["emailed"] += 1
                     await push(targets, None, "Now streaming on " + ", ".join(platforms[:4]), url)
                     return
@@ -194,7 +194,7 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
                         if (i.media_type, i.id) in seen_ids:
                             continue
                         seen_ids.add((i.media_type, i.id))
-                        items.append({"title": i.title, "platforms": [p.name for p in i.platforms], "path": f"/title/{i.media_type}/{i.id}"})
+                        items.append({"title": i.title, "platforms": [p.name for p in i.platforms], "path": f"/title/{i.media_type}/{i.id}", "poster": i.poster})
                     suggestions: list[dict[str, Any]] = []
                     label = "Picks for you"
                     last = u.get("last_email_on")
@@ -205,7 +205,7 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
                         exclude = {(m, int(t)) for m, t in info.get("exclude", [])}
                         label = "Picks for you, based on titles you saved" if seeds else "Trending this week"
                         recs = await catalog.recommendations(seeds, exclude)
-                        suggestions = [{"title": c.title, "path": f"/title/{c.media_type}/{c.id}"} for c in recs[:5]]
+                        suggestions = [{"title": c.title, "path": f"/title/{c.media_type}/{c.id}", "poster": c.poster} for c in recs[:5]]
                     if (items or suggestions) and await asyncio.to_thread(emailer.send_digest, settings, u["uid"], items[:6], None, suggestions, label):
                         await rpc("email_digest_done", {"p_uid": u["uid"], "p_day": today.isoformat()})
                         summary["digest_emails"] += 1

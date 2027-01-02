@@ -301,7 +301,7 @@ def test_alert_job_emails_only_people_who_opted_in(env, monkeypatch):
 
     st = env.store
     sent = []
-    monkeypatch.setattr(emailer, "send_alert", lambda s, to, title, plats, path, client=None: sent.append((to, title, plats, path)) or True)
+    monkeypatch.setattr(emailer, "send_alert", lambda s, to, title, plats, path, client=None, poster=None: sent.append((to, title, plats, path)) or True)
     rows = [{"uid": "in@x.com", "title": "Salaar"}, {"uid": "out@x.com", "title": "Salaar"}]
     st.prefs_put("in@x.com", "IN", True, True, True, [], True)
 
@@ -451,3 +451,17 @@ def test_suggestion_email_when_nothing_new_and_not_more_often_than_every_third_d
     assert len(sent) == 1  # not again within three days
     run(day0 + timedelta(days=3))
     assert len(sent) == 2
+
+
+def test_email_layout_is_escaped_and_only_uses_tmdb_images():
+    from app import emailer
+    from app.config import Settings
+
+    s = Settings(email_signing_secret="k")
+    m = emailer.build(s, "a@x.com", "Tom & <Jerry>", ["Netflix"], "/title/movie/1", "https://image.tmdb.org/t/p/w342/a.jpg")
+    assert "Tom &amp; &lt;Jerry&gt;" in m["html"] and "<Jerry>" not in m["html"]
+    assert 'src="https://image.tmdb.org/t/p/w342/a.jpg"' in m["html"] and "See where to watch" in m["html"] and "/api/unsubscribe?t=" in m["html"]
+    bad = emailer.build(s, "a@x.com", "X", ["Netflix"], "/title/movie/1", "https://evil.example/a.jpg")
+    assert "evil.example" not in bad["html"]
+    d = emailer.build_digest(s, "a@x.com", [{"title": "New", "platforms": ["Hotstar"], "path": "/title/movie/2", "poster": None}], [{"title": "Pick", "path": "/title/movie/3", "poster": None}], "Trending this week")
+    assert "Trending this week" in d["html"] and "Streaming on Hotstar" in d["html"] and d["subject"].startswith("New on OTT today")
