@@ -361,3 +361,45 @@ def test_title_that_already_streams_when_followed_gets_no_alert_but_a_later_arri
     second = asyncio.run(run())
     assert second["announced"] == 1
     assert {r["tmdb_id"]: bool(r.get("notified_at")) for r in st.alerts_list("a@x.com")} == {1: True, 2: True}
+
+
+def test_daily_email_goes_once_to_opted_in_people_with_real_fresh_titles(env, monkeypatch):
+    import asyncio
+    from datetime import datetime, timezone, timedelta
+
+    from app import alerts, emailer
+    from app.config import Settings
+    from app.jobs import StoreJobs
+    from app.schemas import Provider, ScheduleItem, ScheduleResponse
+
+    st = env.store
+    st.prefs_put("in@x.com", "IN", True, True, True, ["te"], True)  # opted in, daily on, Telugu picked
+    st.prefs_put("off@x.com", "IN", True, True, True, [], False)  # did not opt in
+    st.prefs_put("nodaily@x.com", "IN", False, True, True, [], True)  # opted in but no daily switch and no languages
+    day = datetime.now(timezone.utc).date().isoformat()
+    mk = lambda id, title, lang, pop: ScheduleItem(id=id, media_type="movie", title=title, poster="https://image.tmdb.org/t/p/w342/p.jpg", release_date=day, original_language=lang, popularity=pop, platforms=[Provider(id=1, name="Netflix")], release_on=day)
+    sched = ScheduleResponse(region="IN", recent=[mk(1, "Big", "en", 9), mk(2, "Telugu One", "te", 1)])
+    sent = []
+    monkeypatch.setattr(emailer, "send_digest", lambda s, to, items, client=None: sent.append((to, [i["title"] for i in items])) or True)
+
+    class Catalog:
+        async def schedule(self, region):
+            return sched
+
+    class Titles:
+        catalog = Catalog()
+
+        async def streaming_platforms(self, *a):
+            return []
+
+    s = Settings(email_alerts_enabled=True, email_signing_secret="k")
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+
+    async def go():
+        async with httpx.AsyncClient() as http:
+            return await alerts.run_alert_check(s, http, Titles(), jobs=StoreJobs(st), now=now)
+
+    first = asyncio.run(go())
+    assert sent == [("in@x.com", ["Big", "Telugu One"])] and first["digest_emails"] == 1
+    asyncio.run(go())
+    assert len(sent) == 1  # a second hourly run the same day sends nothing more

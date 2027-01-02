@@ -127,6 +127,22 @@ class StoreJobs:
         return out
 
     # ---- stage 3 ----
+    def email_digest_users(self, p_region: str, p_day: str) -> list[dict[str, Any]]:
+        """People who opted in to alert emails and have not had their one daily email today. Their own "New on OTT, daily" switch and language picks decide what goes in it."""
+        out = []
+        for r in self.s.scan_all("prefs"):
+            uid = r["uid"]
+            if "@" not in uid:
+                continue
+            p = self.s.prefs_get(uid)
+            if p["email_alerts"] and p["region"] == p_region and (p["digest"] or p["languages"]) and (not p["last_email_on"] or p["last_email_on"] < p_day):
+                out.append({"uid": uid, "digest": p["digest"], "languages": p["languages"]})
+        return out
+
+    def email_digest_done(self, p_uid: str, p_day: str) -> int:
+        self.s.prefs_mark_email(p_uid, p_day)
+        return 1
+
     def digest_users(self, p_region: str, p_day: str) -> list[dict[str, Any]]:
         users = {d["uid"] for d in self.s.scan_all("push")}
         out = []

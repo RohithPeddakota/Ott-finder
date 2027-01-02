@@ -52,7 +52,7 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
     async def rpc(name: str, body: dict[str, Any]) -> Any:
         return await jobs.call(name, body)
 
-    summary: dict[str, Any] = {"checked": 0, "announced": 0, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "emailed": 0, "errors": 0}
+    summary: dict[str, Any] = {"checked": 0, "announced": 0, "released": 0, "reminded": 0, "after": 0, "digest": 0, "language": 0, "pushed": 0, "emailed": 0, "digest_emails": 0, "errors": 0}
     push_on = bool(settings.vapid_private_key)
     email_on = emailer.enabled(settings)
     sent_to: Counter[str] = Counter()
@@ -128,8 +128,9 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
     # ---- stage 3: digest and language alerts ----
     catalog = getattr(titles, "catalog", None)
     if catalog is not None and now.hour >= DIGEST_FROM_HOUR:
+        region = settings.default_region.upper()
+        fresh: list[Any] = []
         try:
-            region = settings.default_region.upper()
             sched = await catalog.schedule(region)
             floor = (today - timedelta(days=FRESH_DAYS)).isoformat()
             fresh = sorted(
@@ -176,6 +177,26 @@ async def run_alert_check(settings: Settings, http: httpx.AsyncClient, titles: T
         except Exception:
             log.exception("digest stage failed")
             summary["errors"] += 1
+
+        # One email a day at most, for people who switched on alert emails: new titles on OTT (if their daily switch is on) and the languages they picked.
+        if email_on and fresh:
+            try:
+                for u in _rows(await rpc("email_digest_users", {"p_region": region, "p_day": today.isoformat()}))[:500]:
+                    wanted = [c for c in u.get("languages", []) if c in HOME_LANGUAGES]
+                    picks = (fresh[:4] if u.get("digest") else []) + [i for i in fresh if i.original_language in wanted][:3]
+                    seen_ids: set[tuple[str, int]] = set()
+                    items = []
+                    for i in picks:
+                        if (i.media_type, i.id) in seen_ids:
+                            continue
+                        seen_ids.add((i.media_type, i.id))
+                        items.append({"title": i.title, "platforms": [p.name for p in i.platforms], "path": f"/title/{i.media_type}/{i.id}"})
+                    if items and await asyncio.to_thread(emailer.send_digest, settings, u["uid"], items[:6]):
+                        await rpc("email_digest_done", {"p_uid": u["uid"], "p_day": today.isoformat()})
+                        summary["digest_emails"] += 1
+            except Exception:
+                log.exception("email digest stage failed")
+                summary["errors"] += 1
     return summary
 
 

@@ -206,7 +206,7 @@ class Store:
         return {
             "region": r.get("region", "IN"), "digest": r.get("digest", True), "day_before": r.get("day_before", True),
             "after_release": r.get("after_release", True), "email_alerts": bool(r.get("email_alerts", False)), "languages": [x for x in r.get("languages", []) if x in LANGS],
-            "last_digest_on": r.get("last_digest_on"),
+            "last_digest_on": r.get("last_digest_on"), "last_email_on": r.get("last_email_on"),
         }
 
     def prefs_put(self, uid: str, region: str, digest: bool, day_before: bool, after_release: bool, languages: list[str], email_alerts: bool | None = None) -> None:
@@ -222,6 +222,9 @@ class Store:
 
     def prefs_mark_digest(self, uid: str, day: str) -> None:
         self.t["prefs"].update_item(Key={"uid": uid}, UpdateExpression="SET last_digest_on = :d", ExpressionAttributeValues={":d": day})
+
+    def prefs_mark_email(self, uid: str, day: str) -> None:
+        self.t["prefs"].update_item(Key={"uid": uid}, UpdateExpression="SET last_email_on = :d", ExpressionAttributeValues={":d": day})
 
     def taste_get(self, uid: str) -> dict[str, Any] | None:
         r = self.t["taste"].get_item(Key={"uid": uid}).get("Item")

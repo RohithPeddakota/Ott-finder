@@ -60,13 +60,27 @@ def build(settings: Settings, uid: str, title: str, platforms: list[str], path: 
     return {"subject": subject, "text": text, "html": body, "unsub": unsub}
 
 
-def send_alert(settings: Settings, to: str, title: str, platforms: list[str], path: str, client: Any = None) -> bool:
-    """Send one "now streaming" email. Returns True when SES accepted it."""
-    if not enabled(settings):
-        return False
+def build_digest(settings: Settings, uid: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    """items: title, platforms (names), path. Only real titles that reached a platform recently; nothing is guessed."""
+    site = settings.site_url.rstrip("/")
+    unsub = unsubscribe_url(settings, uid)
+    names = ", ".join(i["title"] for i in items[:2])
+    subject = f"New on OTT today: {names}" + (" and more" if len(items) > 2 else "")
+    lines = [f'{i["title"]} - {", ".join(i["platforms"][:3])}: {site}{i["path"]}' for i in items]
+    text = "New on OTT in India today:\n\n" + "\n".join(lines) + f"\n\nYou get this because you turned on email alerts. Unsubscribe: {unsub}\n\nStreamScout"
+    rows = "".join(
+        f'<li><a href="{html.escape(site + i["path"])}">{html.escape(i["title"])}</a> - {html.escape(", ".join(i["platforms"][:3]))}</li>' for i in items
+    )
+    body = (
+        f"<p>New on OTT in India today:</p><ul>{rows}</ul>"
+        f'<p style="color:#666;font-size:12px">You get this because you turned on email alerts. <a href="{html.escape(unsub)}">Unsubscribe</a></p>'
+    )
+    return {"subject": subject, "text": text, "html": body, "unsub": unsub}
+
+
+def _send(settings: Settings, to: str, m: dict[str, Any], client: Any = None) -> bool:
     import boto3
 
-    m = build(settings, to, title, platforms, path)
     ses = client or boto3.client("sesv2", region_name=settings.cognito_region)
     req: dict[str, Any] = {
         "FromEmailAddress": settings.email_from,
@@ -91,3 +105,16 @@ def send_alert(settings: Settings, to: str, title: str, platforms: list[str], pa
     except Exception:
         log.exception("alert email failed")
         return False
+
+
+def send_digest(settings: Settings, to: str, items: list[dict[str, Any]], client: Any = None) -> bool:
+    if not enabled(settings) or not items:
+        return False
+    return _send(settings, to, build_digest(settings, to, items), client)
+
+
+def send_alert(settings: Settings, to: str, title: str, platforms: list[str], path: str, client: Any = None) -> bool:
+    """Send one "now streaming" email. Returns True when SES accepted it."""
+    if not enabled(settings):
+        return False
+    return _send(settings, to, build(settings, to, title, platforms, path), client)
