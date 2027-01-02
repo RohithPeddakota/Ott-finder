@@ -41,7 +41,7 @@ def unsubscribe_url(settings: Settings, uid: str) -> str:
     return f"{settings.api_public_url.rstrip('/')}/api/unsubscribe?t={make_token(settings.email_signing_secret, uid)}"
 
 
-ACCENT = "#e50914"
+ACCENT = "#F5C518"  # the site's yellow
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
 
@@ -75,7 +75,7 @@ def _section(settings: Settings, heading: str, items: list[dict[str, Any]], note
 def _layout(settings: Settings, preheader: str, inner: str, unsub: str, button: tuple[str, str] | None = None) -> str:
     site = settings.site_url.rstrip("/")
     cta = (
-        f'<p style="margin:24px 0 0"><a href="{html.escape(button[1])}" style="display:inline-block;background:{ACCENT};color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:8px">{html.escape(button[0])}</a></p>'
+        f'<p style="margin:24px 0 0"><a href="{html.escape(button[1])}" style="display:inline-block;background:{ACCENT};color:#111;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:8px">{html.escape(button[0])}</a></p>'
         if button
         else ""
     )
@@ -85,7 +85,9 @@ def _layout(settings: Settings, preheader: str, inner: str, unsub: str, button: 
         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">{html.escape(preheader)}</div>'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7"><tr><td align="center" style="padding:24px 12px">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;border-radius:12px;overflow:hidden">'
-        f'<tr><td style="background:#0e0f12;padding:18px 28px"><a href="{html.escape(site)}" style="color:#fff;text-decoration:none;font-size:20px;font-weight:700;letter-spacing:.2px">Stream<span style="color:{ACCENT}">Scout</span></a></td></tr>'
+        f'<tr><td style="background:#0e0f12;padding:16px 28px"><a href="{html.escape(site)}" style="text-decoration:none"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        f'<td style="padding-right:10px"><img src="{html.escape(site)}/email-logo.png" width="32" height="32" alt="" style="display:block;border:0"></td>'
+        f'<td style="font-size:20px;font-weight:800;letter-spacing:.2px;color:#fff">Stream<span style="color:{ACCENT}">Scout</span></td></tr></table></a></td></tr>'
         f'<tr><td style="padding:8px 28px 28px;color:#222;font-size:15px;line-height:1.5">{inner}{cta}</td></tr>'
         '<tr><td style="padding:18px 28px;background:#fafafa;border-top:1px solid #ececec;font-size:12px;line-height:1.6;color:#777">'
         f'You get this email because you turned on email alerts on StreamScout. <a href="{html.escape(unsub)}" style="color:#777">Unsubscribe</a> at any time, or change this in Profile.<br>'
